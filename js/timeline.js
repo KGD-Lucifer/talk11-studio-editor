@@ -86,13 +86,16 @@
 
       // Helper: Tự mở rộng tất cả các section thuộc category được chỉ định
       function expandCategorySections(categoryKey) {
-        document.querySelectorAll('.sidebar [data-category="' + categoryKey + '"]').forEach(sec => {
-          const body = sec.querySelector('.section-collapsible-body');
-          if (body) body.classList.remove('collapsed');
-          const icon = sec.querySelector('.collapse-icon');
-          if (icon) icon.textContent = '▼';
-          const toggleBtn = sec.querySelector('.btn-toggle-section .toggle-text');
-          if (toggleBtn) toggleBtn.textContent = 'Thu gọn';
+        document.querySelectorAll('.sidebar [data-category]').forEach(sec => {
+          const cat = sec.getAttribute('data-category') || '';
+          if (cat.split(/\s+/).includes(categoryKey) || cat === categoryKey) {
+            const body = sec.querySelector('.section-collapsible-body');
+            if (body) body.classList.remove('collapsed');
+            const icon = sec.querySelector('.collapse-icon');
+            if (icon) icon.textContent = '▼';
+            const toggleBtn = sec.querySelector('.btn-toggle-section .toggle-text');
+            if (toggleBtn) toggleBtn.textContent = 'Thu gọn';
+          }
         });
       }
 
@@ -117,11 +120,10 @@
               sidebarContainer.scrollTo({ top: 0, behavior: 'smooth' });
             }
           } else {
-            // Khi ấn vào các ô bên cạnh (Media, Chữ & Sub, Âm Thanh, Đồ Họa 3D):
-            // Lọc hiển thị danh mục đó, TỰ ĐỘNG MỞ RỘNG và NHẢY ĐẾN
+            // Khi ấn vào các ô bên cạnh: Lọc hiển thị danh mục đó, TỰ ĐỘNG MỞ RỘNG và NHẢY ĐẾN
             categorySections.forEach(sec => {
-              const cat = sec.getAttribute('data-category');
-              if (cat === filter) {
+              const cat = sec.getAttribute('data-category') || '';
+              if (cat.split(/\s+/).includes(filter) || cat === filter) {
                 sec.classList.remove('sidebar-hidden-by-tab');
               } else {
                 sec.classList.add('sidebar-hidden-by-tab');
@@ -132,7 +134,10 @@
             expandCategorySections(filter);
 
             // Nhảy đến (scroll to) section đầu tiên của danh mục đó
-            const targetSec = Array.from(categorySections).find(sec => sec.getAttribute('data-category') === filter && !sec.classList.contains('sidebar-hidden-by-tab'));
+            const targetSec = Array.from(categorySections).find(sec => {
+              const cat = sec.getAttribute('data-category') || '';
+              return (cat.split(/\s+/).includes(filter) || cat === filter) && !sec.classList.contains('sidebar-hidden-by-tab');
+            });
             if (targetSec) {
               setTimeout(() => {
                 targetSec.scrollIntoView({ behavior: 'smooth', block: 'start' });

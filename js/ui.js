@@ -1173,10 +1173,45 @@
       try { render(previewCurrentSec); } catch(err) {}
     });
 
-    // Beauty adjustments controls
+    // Beauty adjustments controls (Xingtu, Wink, Hypic, Epic)
     document.getElementById('chkBeautyEnable')?.addEventListener('change', (e) => {
       enableBeauty = e.target.checked;
       try { render(previewCurrentSec); } catch(err) {}
+    });
+
+    document.getElementById('btnAutoBeautyEnhance')?.addEventListener('click', () => {
+      enableBeauty = true;
+      const chk = document.getElementById('chkBeautyEnable');
+      if (chk) chk.checked = true;
+      beautySmoothness = 0.35;
+      beautyWhitening = 0.45;
+      beautyFaceBrighten = 0.25;
+      beautyBrightness = 1.05;
+      beautyWarmth = -1;
+      beautyContrast = 1.04;
+      beautySaturation = 1.03;
+      beautySharpness = 30;
+
+      // Sync all slider UI
+      const sWhite = document.getElementById('sliderBeautyWhitening'); if (sWhite) sWhite.value = 45;
+      const lWhite = document.getElementById('valBeautyWhitening'); if (lWhite) lWhite.textContent = '45%';
+      const sFace = document.getElementById('sliderBeautyFaceBrighten'); if (sFace) sFace.value = 25;
+      const lFace = document.getElementById('valBeautyFaceBrighten'); if (lFace) lFace.textContent = '25%';
+      const sSmooth = document.getElementById('sliderBeautySmooth'); if (sSmooth) sSmooth.value = 35;
+      const lSmooth = document.getElementById('valBeautySmooth'); if (lSmooth) lSmooth.textContent = '35%';
+      const sBright = document.getElementById('sliderBeautyBright'); if (sBright) sBright.value = 105;
+      const lBright = document.getElementById('valBeautyBright'); if (lBright) lBright.textContent = '105%';
+      const sWarmth = document.getElementById('sliderBeautyWarmth'); if (sWarmth) sWarmth.value = -1;
+      const lWarmth = document.getElementById('valBeautyWarmth'); if (lWarmth) lWarmth.textContent = '-1° (Trắng Sáng)';
+      const sCont = document.getElementById('sliderBeautyContrast'); if (sCont) sCont.value = 104;
+      const lCont = document.getElementById('valBeautyContrast'); if (lCont) lCont.textContent = '104%';
+      const sSat = document.getElementById('sliderBeautySat'); if (sSat) sSat.value = 103;
+      const lSat = document.getElementById('valBeautySat'); if (lSat) lSat.textContent = '103%';
+      const sSharp = document.getElementById('sliderBeautySharpness'); if (sSharp) sSharp.value = 30;
+      const lSharp = document.getElementById('valBeautySharpness'); if (lSharp) lSharp.textContent = '30%';
+
+      try { render(previewCurrentSec); } catch(err) {}
+      showToast('⚡ Đã tự động tối ưu làm đẹp: Trắng da hồng hào & Tăng sáng chuẩn Xingtu/Wink!');
     });
 
     document.querySelectorAll('#beautyPresetPills .btn-tint-pill').forEach(btn => {
@@ -1189,20 +1224,29 @@
         if (p === 'warm') {
           // Tự Nhiên CapCut: Màu da mộc chuẩn, hồng hào, sắc nét tự nhiên
           beautySmoothness = 0.25; beautyBrightness = 1.02; beautyWarmth = 0; beautyContrast = 1.04; beautySaturation = 1.03; beautySharpness = 30;
+          beautyWhitening = 0.25; beautyFaceBrighten = 0.15;
         } else if (p === 'rosy') {
           // Trắng Sáng BTV: Da sáng mịn trong trẻo, không cháy sáng da & áo
           beautySmoothness = 0.35; beautyBrightness = 1.04; beautyWarmth = -1; beautyContrast = 1.02; beautySaturation = 1.02; beautySharpness = 30;
+          beautyWhitening = 0.50; beautyFaceBrighten = 0.25;
         } else if (p === 'smooth') {
           // Trắng Mịn Hàn Quốc: Da sứ mịn màng
           beautySmoothness = 0.45; beautyBrightness = 1.04; beautyWarmth = -1.5; beautyContrast = 1.00; beautySaturation = 1.00; beautySharpness = 25;
+          beautyWhitening = 0.60; beautyFaceBrighten = 0.30;
         } else if (p === 'bright') {
           // Studio Sáng: Rực rỡ nhưng giữ trọn chi tiết vải
           beautySmoothness = 0.25; beautyBrightness = 1.08; beautyWarmth = 0; beautyContrast = 1.04; beautySaturation = 1.04; beautySharpness = 35;
+          beautyWhitening = 0.40; beautyFaceBrighten = 0.35;
         } else if (p === 'none') {
           beautySmoothness = 0.0; beautyBrightness = 1.0; beautyWarmth = 0; beautyContrast = 1.0; beautySaturation = 1.0; beautySharpness = 0;
+          beautyWhitening = 0.0; beautyFaceBrighten = 0.0;
         }
 
         // Sync slider UI
+        const sWhite = document.getElementById('sliderBeautyWhitening'); if (sWhite) sWhite.value = Math.round(beautyWhitening * 100);
+        const lWhite = document.getElementById('valBeautyWhitening'); if (lWhite) lWhite.textContent = `${Math.round(beautyWhitening * 100)}%`;
+        const sFace = document.getElementById('sliderBeautyFaceBrighten'); if (sFace) sFace.value = Math.round(beautyFaceBrighten * 100);
+        const lFace = document.getElementById('valBeautyFaceBrighten'); if (lFace) lFace.textContent = `${Math.round(beautyFaceBrighten * 100)}%`;
         const sSmooth = document.getElementById('sliderBeautySmooth'); if (sSmooth) sSmooth.value = Math.round(beautySmoothness * 100);
         const lSmooth = document.getElementById('valBeautySmooth'); if (lSmooth) lSmooth.textContent = `${Math.round(beautySmoothness * 100)}%`;
         const sBright = document.getElementById('sliderBeautyBright'); if (sBright) sBright.value = Math.round(beautyBrightness * 100);
@@ -1221,6 +1265,22 @@
         try { render(previewCurrentSec); } catch(err) {}
         showToast(`✨ Đã áp dụng preset làm đẹp: ${btn.textContent}`);
       });
+    });
+
+    document.getElementById('sliderBeautyWhitening')?.addEventListener('input', (e) => {
+      const val = parseInt(e.target.value) || 0;
+      beautyWhitening = val / 100;
+      const lbl = document.getElementById('valBeautyWhitening');
+      if (lbl) lbl.textContent = `${val}%`;
+      try { render(previewCurrentSec); } catch(err) {}
+    });
+
+    document.getElementById('sliderBeautyFaceBrighten')?.addEventListener('input', (e) => {
+      const val = parseInt(e.target.value) || 0;
+      beautyFaceBrighten = val / 100;
+      const lbl = document.getElementById('valBeautyFaceBrighten');
+      if (lbl) lbl.textContent = `${val}%`;
+      try { render(previewCurrentSec); } catch(err) {}
     });
 
     document.getElementById('sliderBeautySmooth')?.addEventListener('input', (e) => {
@@ -1270,6 +1330,65 @@
       try { render(previewCurrentSec); } catch(err) {}
     });
 
+    // ----------------------------------------------------
+    // LAYER SANDWICH: BÀN TIỀN CẢNH (DESK FOREGROUND OVERLAY)
+    // ----------------------------------------------------
+    document.getElementById('chkEnableDeskOverlay')?.addEventListener('change', (e) => {
+      enableDeskForegroundOverlay = e.target.checked;
+      try { render(previewCurrentSec); } catch(err) {}
+      showToast(enableDeskForegroundOverlay ? '🎙️ Đã bật Bàn Tiền Cảnh (Layer Sandwich 3D)' : '🎙️ Đã tắt Bàn Tiền Cảnh');
+    });
+
+    document.getElementById('sliderDeskOffsetY')?.addEventListener('input', (e) => {
+      deskOffsetY = parseInt(e.target.value) || 0;
+      const lbl = document.getElementById('valDeskOffsetY');
+      if (lbl) lbl.textContent = `${deskOffsetY > 0 ? '+' : ''}${deskOffsetY}px`;
+      try { render(previewCurrentSec); } catch(err) {}
+    });
+
+    document.getElementById('btnResetDeskOverlay')?.addEventListener('click', () => {
+      deskOffsetY = 0;
+      customDeskOverlayImg = null;
+      const sY = document.getElementById('sliderDeskOffsetY'); if (sY) sY.value = 0;
+      const lY = document.getElementById('valDeskOffsetY'); if (lY) lY.textContent = '0px';
+      try { render(previewCurrentSec); } catch(err) {}
+      showToast('🔄 Đã đặt lại độ cao bàn tiền cảnh về chuẩn!');
+    });
+
+    document.getElementById('inputCustomDeskOverlay')?.addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          img._loaded = true;
+          customDeskOverlayImg = img;
+          enableDeskForegroundOverlay = true;
+          const chk = document.getElementById('chkEnableDeskOverlay');
+          if (chk) chk.checked = true;
+          try { render(previewCurrentSec); } catch(err) {}
+          showToast('✓ Đã tải ảnh bàn tiền cảnh riêng thành công!');
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    // ----------------------------------------------------
+    // CANVA / CAPCUT MAGIC TRANSFORM: RESET VỊ TRÍ TV & GOOGLE MEET
+    // ----------------------------------------------------
+    document.getElementById('btnResetTvPosition')?.addEventListener('click', () => {
+      tvCustomOffsetX = 0;
+      tvCustomOffsetY = 0;
+      tvCustomScale = 1.0;
+      selectedTvScale = 1.0;
+      const sScale = document.getElementById('inputTvScale'); if (sScale) sScale.value = 100;
+      const lScale = document.getElementById('labelTvScaleVal'); if (lScale) lScale.textContent = '100%';
+      try { render(previewCurrentSec); } catch(err) {}
+      showToast('🔄 Đã đặt lại vị trí & kích thước màn hình TV / Google Meet về mặc định!');
+    });
+
     // Placement & Sizing controls
     document.getElementById('chkStudentFlipH')?.addEventListener('change', (e) => {
       studentFlipH = e.target.checked;
@@ -1296,6 +1415,22 @@
       const lbl = document.getElementById('valStudentScale');
       if (lbl) lbl.textContent = `${val}%`;
       try { render(previewCurrentSec); } catch(err) {}
+    });
+
+    document.getElementById('btnResetStudentPos')?.addEventListener('click', () => {
+      studentPosX = 960;
+      studentPosY = 640;
+      studentScale = 1.0;
+      studentFlipH = false;
+      const sX = document.getElementById('sliderStudentPosX'); if (sX) sX.value = 960;
+      const lX = document.getElementById('valStudentPosX'); if (lX) lX.textContent = '960px';
+      const sY = document.getElementById('sliderStudentPosY'); if (sY) sY.value = 640;
+      const lY = document.getElementById('valStudentPosY'); if (lY) lY.textContent = '640px';
+      const sS = document.getElementById('sliderStudentScale'); if (sS) sS.value = 100;
+      const lS = document.getElementById('valStudentScale'); if (lS) lS.textContent = '100%';
+      const fH = document.getElementById('chkStudentFlipH'); if (fH) fH.checked = false;
+      try { render(previewCurrentSec); } catch(err) {}
+      showToast('🔄 Đã đặt lại vị trí nhân vật BTV nhí về chuẩn!');
     });
 
     // Volume Controls (2-Way Sync between Quick Wizard & Studio Pro)

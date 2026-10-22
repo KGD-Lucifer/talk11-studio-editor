@@ -387,6 +387,22 @@
         return true;
       }
 
+      // 1.5 Handle TV Dragging (Canva / CapCut Magic Transform)
+      if (isDraggingTv) {
+        tvCustomOffsetX = Math.round(mouseX - tvDragStartX);
+        tvCustomOffsetY = Math.round(mouseY - tvDragStartY);
+        return true;
+      }
+
+      // 1.6 Handle TV Corner Resizing
+      if (isResizingTv && window.currentTvScreenBounds) {
+        const tvB = window.currentTvScreenBounds;
+        const curDist = Math.hypot(mouseX - tvB.centerX, mouseY - tvB.centerY);
+        const ratio = curDist / Math.max(20, tvInitialDist);
+        tvCustomScale = Math.max(0.35, Math.min(2.5, Math.round(tvInitialScale * ratio * 50) / 50));
+        return true;
+      }
+
       // 2. Handle Student Character Dragging
       if (isDraggingStudent) {
         const curTargetX = mouseX - studentDragOffsetX;
@@ -480,7 +496,38 @@
         studentHovered = false;
       }
 
-      // 5. Hover detection on Subtitles
+      // 5. Hover detection on TV Screen (Canva / CapCut Magic Move)
+      if (window.currentTvScreenBounds && showTvScreen && !isDraggingStudent && !isResizingStudent) {
+        const tvB = window.currentTvScreenBounds;
+        const cornerSize = 18;
+        const tvCorners = [
+          [tvB.x, tvB.y],
+          [tvB.x + tvB.w, tvB.y],
+          [tvB.x + tvB.w, tvB.y + tvB.h],
+          [tvB.x, tvB.y + tvB.h]
+        ];
+        let isOverTvCorner = false;
+        for (let i = 0; i < tvCorners.length; i++) {
+          const [cx, cy] = tvCorners[i];
+          if (Math.abs(mouseX - cx) <= cornerSize && Math.abs(mouseY - cy) <= cornerSize) {
+            isOverTvCorner = true;
+            canvas.style.cursor = (i === 0 || i === 2) ? 'nwse-resize' : 'nesw-resize';
+            tvHovered = true;
+            return false;
+          }
+        }
+        if (!isOverTvCorner && mouseX >= tvB.x && mouseX <= tvB.x + tvB.w && mouseY >= tvB.y && mouseY <= tvB.y + tvB.h) {
+          if (!studentHovered) {
+            canvas.style.cursor = 'grab';
+            tvHovered = true;
+            return false;
+          }
+        } else {
+          tvHovered = false;
+        }
+      }
+
+      // 6. Hover detection on Subtitles
       if (showSubtitles && currentSubBox) {
         if (mouseX >= currentSubBox.x && mouseX <= currentSubBox.x + currentSubBox.w &&
             mouseY >= currentSubBox.y && mouseY <= currentSubBox.y + currentSubBox.h) {
@@ -495,7 +542,7 @@
       if (isHoveringSubtitle) {
         isHoveringSubtitle = false;
         canvas.style.cursor = 'default';
-      } else if (!isOverStudent && !isOverCorner) {
+      } else if (!isOverStudent && !isOverCorner && !tvHovered) {
         canvas.style.cursor = 'default';
       }
       return false;
@@ -541,6 +588,44 @@
             forceChromaReprocess = true;
             pushUndoState('Hút màu nền video');
             showToast(`🎯 Đã hút thành công mã màu nền: ${hex.toUpperCase()}!`);
+            try { render(previewCurrentSec); } catch(err) {}
+            return true;
+          }
+        }
+      }
+
+      // 0.5 Check TV Corner Resizing & TV Dragging (Canva / CapCut Magic Transform)
+      if (window.currentTvScreenBounds && showTvScreen && aiMattingTool !== 'brush_keep' && aiMattingTool !== 'brush_remove') {
+        const tvB = window.currentTvScreenBounds;
+        const cornerSize = 22;
+        const tvCorners = [
+          [tvB.x, tvB.y],
+          [tvB.x + tvB.w, tvB.y],
+          [tvB.x + tvB.w, tvB.y + tvB.h],
+          [tvB.x, tvB.y + tvB.h]
+        ];
+        for (let i = 0; i < tvCorners.length; i++) {
+          const [cx, cy] = tvCorners[i];
+          if (Math.abs(mouseX - cx) <= cornerSize && Math.abs(mouseY - cy) <= cornerSize) {
+            isResizingTv = true;
+            tvResizeCorner = i;
+            tvInitialScale = (typeof tvCustomScale === 'number') ? tvCustomScale : 1.0;
+            tvInitialDist = Math.hypot(mouseX - tvB.centerX, mouseY - tvB.centerY);
+            selectedCanvasObject = 'tv';
+            return true;
+          }
+        }
+
+        // Check TV body click
+        if (mouseX >= tvB.x && mouseX <= tvB.x + tvB.w && mouseY >= tvB.y && mouseY <= tvB.y + tvB.h) {
+          const studentBox = getStudentCharacterScreenBounds();
+          const isOverStudent = studentBox && (mouseX >= studentBox.x && mouseX <= studentBox.x + studentBox.w && mouseY >= studentBox.y && mouseY <= studentBox.y + studentBox.h);
+          if (!isOverStudent || selectedCanvasObject === 'tv') {
+            isDraggingTv = true;
+            tvDragStartX = mouseX - tvCustomOffsetX;
+            tvDragStartY = mouseY - tvCustomOffsetY;
+            selectedCanvasObject = 'tv';
+            canvas.style.cursor = 'grabbing';
             try { render(previewCurrentSec); } catch(err) {}
             return true;
           }
@@ -653,6 +738,16 @@
         pushUndoState('Co giãn kích thước nhân vật BTV');
         didAct = true;
       }
+      if (isDraggingTv) {
+        isDraggingTv = false;
+        pushUndoState('Di chuyển màn hình TV');
+        didAct = true;
+      }
+      if (isResizingTv) {
+        isResizingTv = false;
+        pushUndoState('Co giãn kích thước TV');
+        didAct = true;
+      }
       if (isDraggingSubtitle) {
         isDraggingSubtitle = false;
         pushUndoState('Di chuyển vị trí phụ đề');
@@ -663,24 +758,50 @@
       }
     }
 
+    // Double-click on Canvas to Reset TV Position / Scale to Default
+    canvas.addEventListener('dblclick', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const scaleX = canvas.width / rect.width;
+      const scaleY = canvas.height / rect.height;
+      const mouseX = (e.clientX - rect.left) * scaleX;
+      const mouseY = (e.clientY - rect.top) * scaleY;
+      if (window.currentTvScreenBounds &&
+          mouseX >= window.currentTvScreenBounds.x && mouseX <= window.currentTvScreenBounds.x + window.currentTvScreenBounds.w &&
+          mouseY >= window.currentTvScreenBounds.y && mouseY <= window.currentTvScreenBounds.y + window.currentTvScreenBounds.h) {
+        tvCustomOffsetX = 0;
+        tvCustomOffsetY = 0;
+        tvCustomScale = 1.0;
+        selectedCanvasObject = null;
+        showToast('↺ Đã đặt lại vị trí & kích thước TV về mặc định!');
+        try { render(previewCurrentSec); } catch(err) {}
+      }
+    });
+
     // High performance window pointer drag tracking (CapCut PC Standard):
     // Dragging continues smoothly even when mouse rapidly leaves canvas bounds
     window.addEventListener('mousemove', (e) => {
-      if (isDraggingStudent || isResizingStudent || isDraggingSubtitle || isPaintingMatteBrush) {
+      if (isDraggingStudent || isResizingStudent || isDraggingSubtitle || isPaintingMatteBrush || isDraggingTv || isResizingTv) {
         handleCanvasPointerMove(e.clientX, e.clientY);
       }
     }, { passive: true });
 
+    window.addEventListener('mouseup', () => {
+      if (isDraggingStudent || isResizingStudent || isDraggingSubtitle || isPaintingMatteBrush || isDraggingTv || isResizingTv) {
+        handleCanvasPointerUp();
+      }
+    }, { passive: true });
+
     canvas.addEventListener('mousemove', (e) => {
-      if (!isDraggingStudent && !isResizingStudent && !isDraggingSubtitle && !isPaintingMatteBrush) {
+      if (!isDraggingStudent && !isResizingStudent && !isDraggingSubtitle && !isPaintingMatteBrush && !isDraggingTv && !isResizingTv) {
         handleCanvasPointerMove(e.clientX, e.clientY);
       }
     }, { passive: true });
 
     canvas.addEventListener('mouseleave', () => {
-      if (!isDraggingStudent && !isResizingStudent && !isDraggingSubtitle && !isPaintingMatteBrush) {
-        if (studentHovered || isHoveringSubtitle) {
+      if (!isDraggingStudent && !isResizingStudent && !isDraggingSubtitle && !isPaintingMatteBrush && !isDraggingTv && !isResizingTv) {
+        if (studentHovered || isHoveringSubtitle || tvHovered) {
           studentHovered = false;
+          tvHovered = false;
           isHoveringSubtitle = false;
           canvas.style.cursor = 'default';
         }
@@ -2109,6 +2230,28 @@
         tvY = Math.round(tvY - (tvH - origH) / 2);
       }
 
+      // CANVA / CAPCUT MAGIC TRANSFORM: Áp dụng tùy biến kéo thả di chuyển & co giãn TV tự do
+      if (typeof tvCustomScale === 'number' && tvCustomScale !== 1.0) {
+        const origW = tvW;
+        const origH = tvH;
+        tvW = Math.round(tvW * tvCustomScale);
+        tvH = Math.round(tvH * tvCustomScale);
+        tvX = Math.round(tvX - (tvW - origW) / 2);
+        tvY = Math.round(tvY - (tvH - origH) / 2);
+      }
+      if (typeof tvCustomOffsetX === 'number') tvX += tvCustomOffsetX;
+      if (typeof tvCustomOffsetY === 'number') tvY += tvCustomOffsetY;
+
+      // Lưu lại tọa độ khung TV phục vụ chuột kéo thả & bắt tương tác
+      window.currentTvScreenBounds = (showTvScreen && tvW > 0 && tvH > 0) ? {
+        x: tvX,
+        y: tvY,
+        w: tvW,
+        h: tvH,
+        centerX: tvX + tvW / 2,
+        centerY: tvY + tvH / 2
+      } : null;
+
       if (showTvScreen && tvW > 0 && tvH > 0) {
         if (selectedStudioTheme === 'talk11_classroom') {
           // Viền khung ghim bài giảng chuẩn giao diện Google Meet
@@ -2294,7 +2437,49 @@
       }
       } // End of isStudioThemeAllowed (Studio Background, Particles, Wall Screens & TV Frame)
 
-      
+      // CANVA / CAPCUT MAGIC TRANSFORM GIZMO CHO TV (Chỉ hiện lúc preview, không vào video xuất)
+      const isExportingRecording = (typeof mediaRecorder !== 'undefined' && mediaRecorder && mediaRecorder.state === 'recording');
+      if (!isExportingRecording && window.currentTvScreenBounds && (selectedCanvasObject === 'tv' || tvHovered)) {
+        ctx.save();
+        ctx.strokeStyle = '#38BDF8';
+        ctx.lineWidth = 2.0;
+        ctx.setLineDash([6, 4]);
+        ctx.strokeRect(tvX - 2, tvY - 2, tvW + 4, tvH + 4);
+        ctx.setLineDash([]);
+
+        // 4 Tay cầm góc (Handles)
+        const tvCorners = [
+          [tvX - 2, tvY - 2],
+          [tvX + tvW + 2, tvY - 2],
+          [tvX + tvW + 2, tvY + tvH + 2],
+          [tvX - 2, tvY + tvH + 2]
+        ];
+        tvCorners.forEach(([cx, cy]) => {
+          ctx.fillStyle = '#FFFFFF';
+          ctx.strokeStyle = '#38BDF8';
+          ctx.lineWidth = 2.0;
+          ctx.beginPath();
+          ctx.arc(cx, cy, 6, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        });
+
+        // Tag huy hiệu góc trên
+        ctx.fillStyle = 'rgba(14, 165, 233, 0.92)';
+        ctx.font = '700 11px sans-serif';
+        const tagText = '📺 MÀN HÌNH TV (Kéo để di chuyển • Kéo góc để co giãn)';
+        const tagW = ctx.measureText(tagText).width + 16;
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(tvX + tvW / 2 - tagW / 2, tvY - 26, tagW, 20, 4);
+        else ctx.rect(tvX + tvW / 2 - tagW / 2, tvY - 26, tagW, 20);
+        ctx.fill();
+        ctx.fillStyle = '#FFFFFF';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(tagText, tvX + tvW / 2, tvY - 16);
+        ctx.restore();
+      }
+
       // ============================================================
       // DRAW STUDENT CHARACTER HOST / ANCHOR (CHROMA KEY & BEAUTY)
       // ============================================================
@@ -2304,13 +2489,15 @@
       // DRAW STUDIO DESK FOREGROUND OVERLAY (BÀN TIỀN CẢNH & CÁC VẬT TRÊN BÀN)
       // Tách riêng cụm bàn, máy tính bảng & mic ra trước mặt bé; ghế ở sau lưng bé!
       // ============================================================
-      if (isStudioThemeAllowed && enableDeskForegroundOverlay && selectedStudioTheme === 'talk11_talkshow') {
-        if (imgDeskOverlay && (imgDeskOverlay._loaded || (imgDeskOverlay.complete && imgDeskOverlay.naturalWidth > 0))) {
+      if (isStudioThemeAllowed && enableDeskForegroundOverlay && (selectedStudioTheme === 'talk11_talkshow' || customDeskOverlayImg)) {
+        const deskImg = customDeskOverlayImg || imgDeskOverlay;
+        if (deskImg && (deskImg._loaded || (deskImg.complete && deskImg.naturalWidth > 0))) {
           ctx.save();
+          const dY = (typeof deskOffsetY === 'number') ? deskOffsetY : 0;
           if (selectedAspectRatio === '9:16') {
-            ctx.drawImage(imgDeskOverlay, (w - 1920) / 2, (h - 1080) / 2, 1920, 1080);
+            ctx.drawImage(deskImg, (w - 1920) / 2, (h - 1080) / 2 + dY, 1920, 1080);
           } else {
-            ctx.drawImage(imgDeskOverlay, 0, 0, w, h);
+            ctx.drawImage(deskImg, 0, dY, w, h);
           }
           ctx.restore();
         }

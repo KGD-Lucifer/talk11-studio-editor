@@ -1420,15 +1420,17 @@
         smoothedAutoLumaFactor = 1.0;
       }
 
-      // 2. BASE BEAUTY FILTER LAYER (Làm trắng sáng da tự nhiên, khử vàng, khử bóng dầu)
+      // 2. BASE BEAUTY FILTER LAYER (Làm trắng sáng da tự nhiên, khử vàng, khử bóng dầu - Xingtu / Wink Standard)
       let filterList = [];
       if (enableBeauty) {
-        const finalBrightness = (beautyBrightness * smoothedAutoLumaFactor).toFixed(2);
-        // Giữ tương phản dịu nhẹ (1.00) để khử bóng nhờn, làm nét tự nhiên không làm gắt da hay chói dầu
+        const whiteBoost = (typeof beautyWhitening === 'number') ? beautyWhitening : 0.35;
+        const faceBoost = (typeof beautyFaceBrighten === 'number') ? beautyFaceBrighten : 0.20;
+        const finalBrightness = (beautyBrightness * smoothedAutoLumaFactor * (1.0 + faceBoost * 0.35)).toFixed(2);
         const finalContrast = (beautyContrast).toFixed(2);
+        const finalSat = (beautySaturation * (1.0 + whiteBoost * 0.15)).toFixed(2);
         filterList.push(`brightness(${finalBrightness})`);
         filterList.push(`contrast(${finalContrast})`);
-        filterList.push(`saturate(${beautySaturation})`);
+        filterList.push(`saturate(${finalSat})`);
         if (beautyWarmth !== 0) {
           filterList.push(`hue-rotate(${beautyWarmth}deg)`);
         }
@@ -1517,19 +1519,22 @@
         } else {
           ctx.drawImage(processedCanvas, x0, y0, charW, charH);
 
-          // Soft skin smoothing / glow overlay (Khóa chặt trong người, không loang ra ngoài nền, chống nhấp nháy 100%)
-          if (enableBeauty && beautySmoothness > 0) {
+          // Soft skin smoothing & tone whitening overlay (Khóa chặt trong người, Xingtu / Wink Rosy Glow)
+          if (enableBeauty && (beautySmoothness > 0 || (typeof beautyWhitening === 'number' && beautyWhitening > 0))) {
+            const whiteBoost = (typeof beautyWhitening === 'number') ? beautyWhitening : 0.35;
             if (offscreenBeautyCanvas.width !== processedCanvas.width || offscreenBeautyCanvas.height !== processedCanvas.height) {
               offscreenBeautyCanvas.width = processedCanvas.width;
               offscreenBeautyCanvas.height = processedCanvas.height;
               hasValidBeautyCanvas = false;
             }
-            const beautyKey = `${beautySmoothness}_${beautyBrightness}_${lastChromaProcessedVideoTime}`;
+            const beautyKey = `${beautySmoothness}_${beautyBrightness}_${whiteBoost}_${lastChromaProcessedVideoTime}`;
             if (!hasValidBeautyCanvas || beautyKey !== lastBeautyFrameKey) {
               offscreenBeautyCtx.save();
               offscreenBeautyCtx.clearRect(0, 0, processedCanvas.width, processedCanvas.height);
-              // Giữ brightness(1.00) để không làm cháy sáng hay bợt da bé
-              offscreenBeautyCtx.filter = `blur(${Math.max(2, Math.round(beautySmoothness * 4))}px) brightness(1.00) saturate(1.00)`;
+              const blurPx = Math.max(2, Math.round(beautySmoothness * 5));
+              const brightPct = (1.0 + whiteBoost * 0.28).toFixed(2);
+              const satPct = (1.0 + whiteBoost * 0.18).toFixed(2);
+              offscreenBeautyCtx.filter = `blur(${blurPx}px) brightness(${brightPct}) saturate(${satPct})`;
               offscreenBeautyCtx.drawImage(processedCanvas, 0, 0);
               offscreenBeautyCtx.globalCompositeOperation = 'destination-in';
               offscreenBeautyCtx.filter = 'none';
@@ -1540,7 +1545,8 @@
             }
 
             ctx.save();
-            ctx.globalAlpha = beautySmoothness * 0.25;
+            const blendAlpha = Math.min(0.65, (beautySmoothness * 0.25) + (whiteBoost * 0.30));
+            ctx.globalAlpha = blendAlpha;
             ctx.drawImage(offscreenBeautyCanvas, x0, y0, charW, charH);
             ctx.restore();
           }

@@ -89,6 +89,34 @@
     let studentInitialScale = 1.0;
     let studentInitialDist = 0;
 
+    // ----------------------------------------------------
+    // TV & OBJECT INTERACTIVE TRANSFORM STATE (CANVA / CAPCUT MAGIC MOVE)
+    // ----------------------------------------------------
+    let tvCustomOffsetX = 0;
+    let tvCustomOffsetY = 0;
+    let tvCustomScale = 1.0;
+    let isDraggingTv = false;
+    let isResizingTv = false;
+    let tvResizeCorner = null;
+    let tvHovered = false;
+    let tvDragStartX = 0;
+    let tvDragStartY = 0;
+    let tvInitialScale = 1.0;
+    let tvInitialDist = 0;
+    let selectedCanvasObject = null; // 'student' | 'tv' | 'subtitle' | null
+
+    // ----------------------------------------------------
+    // LAYER SANDWICH: DESK FOREGROUND OFFSET & CUSTOM DESK
+    // ----------------------------------------------------
+    let deskOffsetY = 0; // -150 to +150 px: tinh chỉnh nâng hạ bàn khớp tay bé
+    let customDeskOverlayImg = null;
+
+    // ----------------------------------------------------
+    // XINGTU / WINK PORTRAIT BEAUTY ENGINE
+    // ----------------------------------------------------
+    let beautyWhitening = 0.35; // 0..1.0: Nâng tone da trắng hồng rạng rỡ
+    let beautyFaceBrighten = 0.20; // 0..1.0: Tăng sáng khuôn mặt BTV nhí
+
     // Robust Video Matting (RVM - CapCut Pro Core Neural Network) State
     let rvmModel = null;
     let rvmModelReady = false;
