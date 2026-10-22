@@ -36,4 +36,28 @@ for (const target of targetFiles) {
   }
 }
 
-console.log(`\n=> Hoan tat dong bo ${syncedCount} file HTML!`);
+// Synchronize modular folders
+const targetDirs = [
+  path.join(rootDir, 'TALK11_Community_Antigravity'),
+  path.join(rootDir, 'VIDEO_KHUNG_THOI_SU_CAPCUT'),
+  path.join(rootDir, 'TALK11_Community_Antigravity', '03_ASSETS', 'VTV_TALK11_CAPCUT_FRAMES')
+];
+
+for (const d of targetDirs) {
+  if (fs.existsSync(d)) {
+    const srcCss = path.join(rootDir, 'css');
+    const dstCss = path.join(d, 'css');
+    if (fs.existsSync(srcCss)) {
+      fs.cpSync(srcCss, dstCss, { recursive: true, force: true });
+    }
+
+    const srcJs = path.join(rootDir, 'js');
+    const dstJs = path.join(d, 'js');
+    if (fs.existsSync(srcJs)) {
+      fs.cpSync(srcJs, dstJs, { recursive: true, force: true });
+    }
+    console.log(`[✓] Da dong bo css/ & js/ vao: ${d}`);
+  }
+}
+
+console.log(`\n=> Hoan tat dong bo ${syncedCount} file HTML va cac thu muc CSS/JS modular!`);

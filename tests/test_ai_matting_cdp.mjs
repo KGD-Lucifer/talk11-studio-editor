@@ -112,6 +112,14 @@ async function main() {
       results.hasAudioPeakEngine = (typeof studentAudioPeaks !== 'undefined') && (typeof detectStudentVideoSilence === 'function');
       results.hasSilenceDetection = (typeof detectStudentVideoSilence === 'function');
 
+      // Verification of AI Dubbing & Facebook News Subtitles module
+      results.hasAiStatus = (typeof window.setAiStatus === 'function');
+      results.hasBilingualReview = (typeof window.renderBilingualReview === 'function');
+      results.hasAiSubsTimeline = (typeof window.applyAiSubtitlesToTimeline === 'function');
+      results.hasBtnApplyAiSubs = !!document.getElementById('btnApplyAiSubtitlesToTimeline');
+      results.hasSelectAiDubVoice = !!document.getElementById('selectAiDubVoice');
+      results.hasBtnAiTranscribeCurrent = !!document.getElementById('btnAiTranscribeCurrentVideo');
+
       return results;
     })()`,
     returnByValue: true
