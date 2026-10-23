@@ -51,9 +51,19 @@
   <!-- HEADER -->
   <header>
     <div class="header-top-row">
-      <div class="brand">
-        <div class="brand-logo-box">TALK11</div>
-        <h1>TRƯỜNG QUAY THỜI SỰ 3D & TIMELINE NLE CHUYÊN NGHIỆP</h1>
+      <div class="capcut-brand-left">
+        <button type="button" class="capcut-brand-btn" title="CapCut Pro NLE Workflow">
+          <span class="brand-logo-box" style="background: linear-gradient(135deg, #00C4B4, #0284C7); padding: 2px 7px;">CapCut</span>
+          <span style="font-size: 11px; font-weight: 800; color: #FFF;">Menu ▾</span>
+        </button>
+        <div class="brand" style="margin-left: 4px;">
+          <div class="brand-logo-box">TALK11</div>
+          <h1 style="display: none;">TRƯỜNG QUAY THỜI SỰ 3D & TIMELINE NLE CHUYÊN NGHIỆP</h1>
+        </div>
+      </div>
+      <div class="capcut-project-title-center">
+        <span style="color: #38BDF8;">📁</span>
+        <input type="text" id="inputCapcutProjectName" value="Hoàng Lan — TALK11 News Studio 3D" title="Đổi tên dự án">
       </div>
     </div>
     
@@ -118,8 +128,8 @@
       </button>
 
       <!-- Main Export Video Button -->
-      <button type="button" class="btn btn-video" id="btnQuickStudio60s" style="padding: 6px 14px; font-size: 11.5px; font-weight: 800; border-radius: 7px;">
-        <span id="btnExportText">⚡ Xuất Video Full HD (60s • 60FPS)</span>
+      <button type="button" class="btn btn-video btn-capcut-export" id="btnQuickStudio60s" style="padding: 5px 14px; font-size: 11.5px; font-weight: 800; border-radius: 6px; background: linear-gradient(135deg, #00C4B4 0%, #059669 100%); color: white; border: none; cursor: pointer; display: flex; align-items: center; gap: 6px; box-shadow: 0 2px 10px rgba(0,196,180,0.35);">
+        <span style="font-size: 13px;">📥</span> <span id="btnExportText">Xuất</span>
       </button>
     </div>
   </header>
@@ -141,24 +151,286 @@
   </div>
 
   <!-- MAIN APP WORKSPACE (2-COLUMN: SIDEBAR ON LEFT, PREVIEW + TIMELINE ON RIGHT) -->
-  <div class="app-workspace">
-
-    <!-- LEFT SIDEBAR -->
-    <div class="sidebar">
-
-      <!-- APP MODE SWITCHER (Cho Phụ Huynh / BTV Nhí vs Chuyên Sâu Pro Studio) -->
-      <div class="app-mode-bar" style="margin-bottom: 7px; display: flex; gap: 4px; background: rgba(10, 16, 30, 0.95); padding: 3px; border-radius: 8px; border: 1.5px solid rgba(255, 107, 0, 0.5);">
-        <button type="button" class="btn-app-mode active" id="btnModeSimpleWizard" style="flex: 1.3; font-size: 10.5px; font-weight: 800; padding: 5px 6px; border-radius: 6px; border: none; cursor: pointer; background: linear-gradient(135deg, #FF6B00 0%, #FF8C00 100%); color: white; display: flex; align-items: center; justify-content: center; gap: 4px; box-shadow: 0 2px 8px rgba(255,107,0,0.4);">
-          <span>🌟</span> 3 Bước Nhanh (Phụ Huynh)
+  <!-- MAIN APP WORKSPACE (CAPCUT NLE LAYOUT: 3-PANE TOP + FULL-WIDTH TIMELINE BOTTOM) -->
+  <div class="capcut-app-workspace app-workspace">
+    <!-- TOP SECTION: 3 COLUMNS -->
+    <div class="capcut-top-row">
+    <!-- PANE 1 (LEFT): KHO TÀI NGUYÊN & MEDIA (CAPCUT ASSET LIBRARY) -->
+    <div class="capcut-panel capcut-panel-media" id="capcutPanelMedia">
+      <!-- CapCut Media Tabs Nav -->
+      <div class="capcut-media-tabs-nav" id="capcutMediaTabsNav">
+        <button type="button" class="capcut-media-tab active" data-mediatab="media" title="Tệp phương tiện (Video & Hình ảnh)">
+          <span>📁</span> <span>Tệp phương tiện</span>
         </button>
-        <button type="button" class="btn-app-mode" id="btnModeProStudio" style="flex: 1; font-size: 10px; font-weight: 700; padding: 5px 6px; border-radius: 6px; border: none; cursor: pointer; background: transparent; color: #94A3B8; display: flex; align-items: center; justify-content: center; gap: 4px;">
-          <span>⚙️</span> Chuyên Sâu Pro
+        <button type="button" class="capcut-media-tab" data-mediatab="audio" title="Âm thanh & Sound FX">
+          <span>🎵</span> <span>Âm thanh</span>
+        </button>
+        <button type="button" class="capcut-media-tab" data-mediatab="subs" title="Phụ đề & Lời dẫn">
+          <span>💬</span> <span>Chú thích</span>
+        </button>
+        <button type="button" class="capcut-media-tab" data-mediatab="theme" title="Trường quay 3D">
+          <span>🏛️</span> <span>Trường quay</span>
+        </button>
+        <button type="button" class="capcut-media-tab" data-mediatab="fx" title="Hiệu ứng Camera 3D">
+          <span>✨</span> <span>Hiệu ứng</span>
+        </button>
+        <button type="button" class="capcut-media-tab" data-mediatab="wizard" title="3 Bước Nhanh Cho Bé">
+          <span>⚡</span> <span>3 Bước Nhanh</span>
         </button>
       </div>
 
-      <!-- ======================================================== -->
-      <!-- BẢNG TẠO VIDEO 3 BƯỚC SIÊU TỐC CHO PHỤ HUYNH & BTV NHÍ -->
-      <!-- ======================================================== -->
+      <!-- CapCut Media Content Views -->
+      <div class="capcut-media-content" id="capcutMediaContent">
+        <!-- VIEW 1: TỆP PHƯƠNG TIỆN -->
+        <div class="capcut-media-view" id="viewCapcutMedia">
+          <div style="display: flex; gap: 6px; margin-bottom: 8px;">
+            <label class="btn-capcut-import-big" style="flex: 1.3;" title="Nhập video học sinh từ máy tính">
+              <span>➕ Nhập Video BTV</span>
+              <input type="file" id="inputStudentVideoFile" accept="video/*" style="display: none;">
+            </label>
+            <label class="btn btn-secondary" style="flex: 1; padding: 6px; font-size: 10px; font-weight: 700; border-color: rgba(56,189,248,0.4); color: #38BDF8; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 4px;" title="Nhập video hoặc ảnh bài học chiếu lên TV">
+              <span>📺 Nhập TV Slide</span>
+              <input type="file" id="inputTvFile" accept="video/*,image/*" style="display: none;">
+            </label>
+          </div>
+
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
+            <span style="font-size: 11px; font-weight: 800; color: #E2E8F0;">Tất cả tài nguyên</span>
+            <button type="button" class="btn btn-secondary" id="btnLoadSampleMediaPack" style="padding: 2px 7px; font-size: 9.5px; font-weight: 700; color: #FBBF24; border-color: rgba(251,191,36,0.3);" title="Nạp bộ video học viên & slide mẫu">
+              ✨ Nạp Mẫu TALK11
+            </button>
+          </div>
+
+          <div class="capcut-asset-grid" id="capcutAssetGrid">
+            <!-- Card 1: Video BTV Nhí -->
+            <div class="capcut-asset-card active" id="assetCardStudentVideo" title="Click để chọn & tinh chỉnh BTV nhí">
+              <div class="capcut-asset-thumb">
+                <img id="thumbStudentVideo" src="03_ASSETS/STUDENT_SAMPLES/talk11_sample_girl.png" alt="Video BTV Nhí" onerror="this.style.display='none'">
+                <span class="capcut-asset-badge-added">Đã thêm</span>
+                <span class="capcut-asset-badge-duration" id="assetBadgeStudentDuration">05:49</span>
+              </div>
+              <div class="capcut-asset-info">
+                <span class="capcut-asset-title">Video_BTV_Nhi.mp4</span>
+                <span class="capcut-asset-sub">Học viên chính</span>
+              </div>
+            </div>
+
+            <!-- Card 2: TV Media Slide -->
+            <div class="capcut-asset-card" id="assetCardTvMedia" title="Click để chọn & tinh chỉnh TV">
+              <div class="capcut-asset-thumb">
+                <img id="thumbTvMedia" src="03_ASSETS/STUDIO_3D_BACKGROUNDS/talk11_tv_slide_sample.png" alt="TV Media" onerror="this.style.display='none'">
+                <span class="capcut-asset-badge-added" style="background: #FF8C00;">Đã thêm</span>
+                <span class="capcut-asset-badge-duration" id="assetBadgeTvDuration">00:10</span>
+              </div>
+              <div class="capcut-asset-info">
+                <span class="capcut-asset-title">TV_Slide_MinhThanh.png</span>
+                <span class="capcut-asset-sub">Màn hình TV phụ</span>
+              </div>
+            </div>
+
+            <!-- Card 3: Studio Theme Background -->
+            <div class="capcut-asset-card" id="assetCardStudioTheme" title="Click để chọn Trường quay">
+              <div class="capcut-asset-thumb">
+                <img id="thumbStudioTheme" src="03_ASSETS/STUDIO_3D_BACKGROUNDS/talk11_modern_news.png" alt="Studio Background" onerror="this.style.display='none'">
+                <span class="capcut-asset-badge-added" style="background: #38BDF8;">3D Studio</span>
+                <span class="capcut-asset-badge-duration">1080p</span>
+              </div>
+              <div class="capcut-asset-info">
+                <span class="capcut-asset-title">Studio_Thoi_Su_VTV.png</span>
+                <span class="capcut-asset-sub">Bối cảnh trường quay</span>
+              </div>
+            </div>
+
+            <!-- Card 4: Sound FX Pack -->
+            <div class="capcut-asset-card" id="assetCardSfxPack" title="Click để mở Kho Sound FX">
+              <div class="capcut-asset-thumb" style="background: #1e1b4b;">
+                <span style="font-size: 24px;">🎵</span>
+                <span class="capcut-asset-badge-added" style="background: #FBBF24; color: #000;">10 SFX</span>
+                <span class="capcut-asset-badge-duration">Stereo</span>
+              </div>
+              <div class="capcut-asset-info">
+                <span class="capcut-asset-title">Kho_10_Sound_FX.mp3</span>
+                <span class="capcut-asset-sub">Hiệu ứng âm thanh</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- VIEW 2: ÂM THANH (BGM & KHO 10 SOUND FX) -->
+        <div class="capcut-media-view" id="viewCapcutAudio" style="display: none;">
+      <div class="section-container" id="cardSoundFX" data-category="audio">
+        <div class="section-header-row" data-target="bodySoundFX">
+          <span class="section-header-title">
+            <span class="collapse-icon">▶</span> 🔊 Hiệu Ứng Âm Thanh (Sound FX)
+          </span>
+          <div style="display: flex; gap: 4px; align-items: center;">
+            <button type="button" class="btn btn-secondary" id="btnClearAllSFX" style="padding: 2px 6px; font-size: 10px; border-color: rgba(239, 68, 68, 0.4); color: #FCA5A5;" title="Xóa tất cả hiệu ứng âm thanh khỏi Timeline" onclick="event.stopPropagation()">🗑️ Xóa Hết</button>
+            <button type="button" class="btn-toggle-section" data-target="bodySoundFX">
+              <span class="toggle-text">Mở rộng</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="section-collapsible-body collapsed" id="bodySoundFX">
+          <!-- Bật / Tắt toàn bộ Sound FX & BGM -->
+          <div style="display: flex; align-items: center; justify-content: space-between; font-size: 11px; background: rgba(245, 158, 11, 0.08); padding: 5px 8px; border-radius: 6px; border: 1px solid rgba(245, 158, 11, 0.2);">
+            <label style="cursor: pointer; display: flex; align-items: center; gap: 6px; font-weight: 700; color: #FBBF24;">
+              <input type="checkbox" id="chkEnableSoundFX" checked style="accent-color: #F59E0B; width: 14px; height: 14px;">
+              <span>Bật hiệu ứng âm thanh (SFX)</span>
+            </label>
+            <span id="sfxStatusBadge" style="font-size: 10px; color: #34D399; font-weight: 700;">🔊 Đang bật</span>
+          </div>
+
+          <!-- BACKGROUND MUSIC (BGM) UPLOAD & VOLUME -->
+          <div style="background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(251, 191, 36, 0.25); border-radius: 6px; padding: 6px 8px; margin-top: 5px; display: flex; flex-direction: column; gap: 4px;">
+            <div style="display: flex; align-items: center; justify-content: space-between;">
+              <div style="display: flex; align-items: center; gap: 5px; font-size: 10.5px; font-weight: 800; color: #FBBF24;">
+                <span>🎵</span> <span>Nhạc Nền Bản Tin (BGM):</span>
+              </div>
+              <label class="btn btn-secondary" style="padding: 2px 7px; font-size: 9.5px; color: #FBBF24; border-color: rgba(251,191,36,0.4); cursor: pointer; margin-bottom: 0;">
+                ➕ Tải File Nhạc (.mp3)
+                <input type="file" id="inputBgmAudioFile" accept="audio/*" style="display: none;">
+              </label>
+            </div>
+            <div id="bgmAudioStatus" style="font-size: 9.5px; color: #94A3B8;">Chưa nạp file nhạc nền (Mặc định không có BGM)</div>
+            
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 10px; color: #94A3B8; margin-top: 2px;">
+              <span>🔊 Âm lượng BGM:</span>
+              <input type="range" class="range-slider" id="sliderBgmVolume" min="0" max="100" step="5" value="40" style="accent-color: #F59E0B;">
+              <span id="valBgmVolume" style="font-family: monospace; font-size: 9.5px; color: #FBBF24; min-width: 32px; text-align: right;">40%</span>
+            </div>
+
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 10px; color: #94A3B8;">
+              <span>🎚️ Âm lượng SFX:</span>
+              <input type="range" class="range-slider" id="sliderSfxMasterVolume" min="0" max="150" step="5" value="100" style="accent-color: #38BDF8;">
+              <span id="valSfxMasterVolume" style="font-family: monospace; font-size: 9.5px; color: #38BDF8; min-width: 32px; text-align: right;">100%</span>
+            </div>
+          </div>
+
+          <!-- AUTO PLACE SFX TRANSITIONS BUTTON -->
+          <div style="margin-top: 5px; display: flex; gap: 4px;">
+            <button type="button" class="btn btn-video" id="btnAutoPlaceSfxTransitions" style="width: 100%; justify-content: center; font-size: 10px; padding: 4px 8px; font-weight: 800;" title="Tự động đặt âm thanh chuyển cảnh Pop/Whoosh vào đúng mốc thời gian bắt đầu của từng clip media TV">
+              ⚡ Tự Động Gắn SFX Chuyển Cảnh Khớp Media
+            </button>
+          </div>
+
+          <!-- THANH TÁC VỤ TẢI SOUND EFFECT TỪ MẠNG XÃ HỘI (TIKTOK, CAPCUT, YOUTUBE) -->
+          <div style="background: rgba(15, 23, 42, 0.75); border: 1.5px solid rgba(16, 185, 129, 0.35); border-radius: 7px; padding: 7px 9px; margin-top: 6px; margin-bottom: 6px;">
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 5px;">
+              <div style="display: flex; align-items: center; gap: 5px; font-size: 10.5px; font-weight: 800; color: #34D399;">
+                <span>📥</span>
+                <span>TẢI THÊM SOUND FX TỪ MẠNG XÃ HỘI:</span>
+              </div>
+              
+            </div>
+
+            <div style="display: flex; gap: 4px;">
+              <label class="btn btn-video" style="flex: 1.4; justify-content: center; font-size: 10px; font-weight: 800; padding: 4px 6px; cursor: pointer; margin-bottom: 0; background: linear-gradient(135deg, #10B981 0%, #059669 100%);" title="Tải file âm thanh (.mp3, .wav, .m4a, .aac, .ogg) từ TikTok, CapCut, YouTube vào kho">
+                <span>➕ Tải Sound FX (.MP3, .WAV)</span>
+                <input type="file" id="inputCustomSfxFile" accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.weba" multiple style="display: none;">
+              </label>
+              
+            </div>
+            <div style="font-size: 8.5px; color: #94A3B8; margin-top: 4px;">
+              💡 Kéo thả trực tiếp file .mp3, .wav vào màn hình để nạp nhanh!
+            </div>
+          </div>
+
+          <!-- Kho 10 âm thanh kéo thả chuẩn Vlog & Phóng Sự -->
+          <div style="margin-top: 6px; font-size: 10px; color: #94A3B8; display: flex; justify-content: space-between;">
+            <span style="font-weight: 700;">Kho 10 Sound FX Chuẩn Vlog & Phóng Sự (Bấm + hoặc kéo vào Timeline):</span>
+          </div>
+          <div class="sfx-grid" id="sfxGrid" style="margin-top: 4px;">
+            <!-- 10 SFX Items -->
+          </div>
+
+          <!-- Danh sách SFX đang nằm trên Timeline -->
+          <div style="margin-top: 8px; border-top: 1px solid rgba(255,255,255,0.08); padding-top: 6px;">
+            <div style="display: flex; align-items: center; justify-content: space-between; font-size: 10.5px; font-weight: 700; color: #FBBF24; margin-bottom: 4px;">
+              <span>⏱️ Quản lý thời điểm phát SFX:</span>
+              <span id="sfxCountBadge" style="font-size: 9.5px; color: #94A3B8;">3 hiệu ứng</span>
+            </div>
+            <div id="sfxTimelineListContainer" style="display: flex; flex-direction: column; gap: 4px; max-height: 160px; overflow-y: auto; padding-right: 2px;">
+              <!-- Rendered dynamically -->
+            </div>
+          </div>
+        </div>
+      </div>
+
+
+
+      <!-- 6. CHUYỂN ĐỘNG 3D & HIỆU ỨNG SỐNG ĐỘNG -->
+
+        </div>
+
+        <!-- VIEW 3: CHÚ THÍCH (SUBTITLES) -->
+        <div class="capcut-media-view" id="viewCapcutSubs" style="display: none;">
+          <div style="background: rgba(14, 165, 233, 0.08); border: 1px solid rgba(56, 189, 248, 0.3); border-radius: 7px; padding: 10px;">
+            <div style="font-size: 11px; font-weight: 800; color: #38BDF8; margin-bottom: 6px;">💬 QUẢN LÝ PHỤ ĐỀ & LỜI DẪN:</div>
+            <p style="font-size: 10px; color: #94A3B8; margin-bottom: 8px;">Nhấn vào mục <b>Phụ Đề (Mục 3)</b> ở bảng Chi Tiết bên phải để mở bộ dịch Whisper AI, phụ đề song ngữ và chạy chữ Karaoke.</p>
+            <button type="button" class="btn btn-secondary" onclick="document.querySelector('.sidebar-tab-pill[data-tab=\'pillar3\']')?.click();" style="width: 100%; justify-content: center; font-size: 10.5px; font-weight: 700; color: #38BDF8; border-color: rgba(56,189,248,0.4);">
+              Mở Bộ Quản Lý Phụ Đề Chi Tiết ➔
+            </button>
+          </div>
+        </div>
+
+        <!-- VIEW 4: TRƯỜNG QUAY (STUDIO THEMES) -->
+        <div class="capcut-media-view" id="viewCapcutThemes" style="display: none;">
+          <div style="background: rgba(255, 107, 0, 0.08); border: 1px solid rgba(255, 107, 0, 0.3); border-radius: 7px; padding: 10px;">
+            <div style="font-size: 11px; font-weight: 800; color: #FFB703; margin-bottom: 6px;">🏛️ BỐI CẢNH TRƯỜNG QUAY 3D:</div>
+            <p style="font-size: 10px; color: #94A3B8; margin-bottom: 8px;">Nhấn vào mục <b>Trường Quay (Mục 1)</b> ở bảng Chi Tiết bên phải để chuyển đổi giữa Thời sự VTV, Talkshow bàn 3D và Google Meet.</p>
+            <button type="button" class="btn btn-secondary" onclick="document.querySelector('.sidebar-tab-pill[data-tab=\'pillar1\']')?.click();" style="width: 100%; justify-content: center; font-size: 10.5px; font-weight: 700; color: #FFB703; border-color: rgba(255,107,0,0.4);">
+              Mở Bộ Quản Lý Trường Quay Chi Tiết ➔
+            </button>
+          </div>
+        </div>
+
+        <!-- VIEW 5: HIỆU ỨNG (CAMERA 3D) -->
+        <div class="capcut-media-view" id="viewCapcutFx" style="display: none;">
+      <div class="section-container" id="cardCamMotion" data-category="fx">
+        <div class="section-header-row" data-target="bodyCamMotion">
+          <span class="section-header-title">
+            <span class="collapse-icon">▶</span> 🎥 Chuyển Động 3D & Ánh Sáng
+          </span>
+          <button type="button" class="btn-toggle-section" data-target="bodyCamMotion">
+            <span class="toggle-text">Mở rộng</span>
+          </button>
+        </div>
+
+        <div class="section-collapsible-body collapsed" id="bodyCamMotion">
+          <!-- CAMERA ANGLE PRESETS -->
+          <div style="background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(255, 107, 0, 0.25); border-radius: 6px; padding: 6px 8px; margin-bottom: 6px;">
+            <div style="font-size: 10px; font-weight: 700; color: #FFB703; margin-bottom: 4px;">🎬 Góc Quay Camera 3D:</div>
+            <div class="cam-angle-pills" id="camAnglePills">
+              <button type="button" class="btn-cam-pill active" data-cam="drift">Lia Tự Nhiên</button>
+              <button type="button" class="btn-cam-pill" data-cam="wide">Toàn Cảnh</button>
+              <button type="button" class="btn-cam-pill" data-cam="tv_focus">Tập Trung TV</button>
+              <button type="button" class="btn-cam-pill" data-cam="dutch_tilt">Nghiêng 3D</button>
+              <button type="button" class="btn-cam-pill" data-cam="static">Tĩnh 100%</button>
+            </div>
+          </div>
+          <!-- Hạt sương nhỏ bay lên & Đèn LED di chuyển/nháy -->
+          <!-- Hạt sương và đèn LED đã được tinh giản -->
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 10.5px;">
+            <span>🎥 Lia máy:</span>
+            <input type="range" class="range-slider" id="sliderCamDrift" min="0" max="200" step="5" value="100">
+            <span id="valCamDrift" style="font-family: monospace; font-size: 10px;">100%</span>
+          </div>
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 10.5px; margin-top: 3px;">
+            <span>🖼️ Chuyển động TV:</span>
+            <input type="range" class="range-slider" id="sliderTvMotion" min="0" max="200" step="5" value="100">
+            <span id="valTvMotion" style="font-family: monospace; font-size: 10px;">100%</span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+
+        </div>
+
+        <!-- VIEW 6: 3 BƯỚC NHANH (QUICK WIZARD) -->
+        <div class="capcut-media-view" id="viewCapcutWizard" style="display: none;">
       <div class="card-box quick-wizard-card" id="quickWizardCard" style="border: 2px solid #FF6B00; background: linear-gradient(180deg, rgba(20, 26, 48, 0.96) 0%, rgba(10, 14, 28, 0.98) 100%); box-shadow: 0 4px 20px rgba(255, 107, 0, 0.25); border-radius: 10px; padding: 9px; margin-bottom: 8px;">
         <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 7px; padding-bottom: 6px; border-bottom: 1px solid rgba(255, 107, 0, 0.3);">
           <div style="display: flex; align-items: center; gap: 6px;">
@@ -492,6 +764,131 @@
       </div>
 
       <!-- STICKY PINNED HEADER: BẢNG ĐIỀU KHIỂN + TÌM KIẾM + TABS DANH MỤC (LUÔN GHIM TRÊN ĐẦU KHI LƯỚT) -->
+
+        </div>
+      </div>
+    </div>
+    <!-- PANE 2 (CENTER): TRÌNH PHÁT PREVIEW (CAPCUT PLAYER MONITOR) -->
+    <div class="capcut-panel capcut-panel-player preview-panel" id="capcutPanelPlayer">
+      <div class="capcut-player-header preview-header">
+        <div class="capcut-player-title">
+          <span style="color: #00C4B4;">🎬 Trình phát TALK11</span>
+          <span class="badge-live" id="badgeLiveFps">● 60FPS</span>
+        </div>
+        <div style="display: flex; align-items: center; gap: 6px;">
+          <span id="labelAspectDisplay" style="font-size: 11px; color: var(--text-muted);">1920 × 1080 (16:9)</span>
+          <button type="button" class="btn btn-secondary" id="btnToggleSafeArea" style="padding: 2px 6px; font-size: 10px; color: #38BDF8;" title="Bật / Tắt khung an toàn phát sóng">📐 Khung An Toàn</button>
+          <button type="button" class="btn btn-secondary" id="btnFullscreenPreview" style="padding: 2px 6px; font-size: 10px; color: #FBBF24;" title="Xem toàn màn hình">⛶ Toàn Màn Hình</button>
+        </div>
+      </div>
+
+      <div class="capcut-player-body">
+        <div class="preview-canvas-wrapper" id="canvasWrapper">
+          <canvas id="mainCanvas" width="1920" height="1080"></canvas>
+          <!-- SAFE AREA GUIDELINES OVERLAY -->
+          <div class="safe-area-overlay" id="safeAreaOverlay">
+            <div class="safe-area-action">
+              <span class="safe-area-label">ACTION SAFE (90%)</span>
+            </div>
+            <div class="safe-area-title">
+              <span class="safe-area-label" style="color: #FF6B00;">TITLE SAFE (80%)</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- CAPCUT PLAYER CONTROLS BAR (Right under Canvas) -->
+      <div class="capcut-player-controls-bar">
+        <div class="capcut-player-timecode">
+          <span id="playerCurrentTimeDisplay">00:00:00:00</span>
+          <span class="time-sep">/</span>
+          <span id="playerTotalTimeDisplay">00:01:00:00</span>
+        </div>
+
+        <div class="capcut-player-transport">
+          <button type="button" class="btn-player-step" id="btnPlayerStepBack" title="Lùi 1s (←)">⏮</button>
+          <button type="button" class="btn-player-playpause" id="btnPlayerPlayPause" title="Phát / Tạm dừng (Space)">
+            <span id="playerPlayPauseIcon">▶</span>
+          </button>
+          <button type="button" class="btn-player-step" id="btnPlayerStepForward" title="Tiến 1s (→)">⏭</button>
+        </div>
+
+        <div class="capcut-player-actions">
+          <span class="capcut-player-badge" id="playerQualityBadge">Đầy đủ</span>
+          <button type="button" class="capcut-player-btn-ratio" id="btnPlayerRatioToggle" title="Đổi tỷ lệ 16:9 / 9:16">
+            <span id="labelPlayerRatio">16:9</span>
+          </button>
+        </div>
+      </div>
+    </div>
+    <!-- PANE 3 (RIGHT): BẢNG CHI TIẾT & THUỘC TÍNH (CAPCUT INSPECTOR & DỰ ÁN) -->
+    <div class="capcut-panel capcut-panel-inspector" id="capcutPanelInspector">
+      <!-- CapCut Inspector Header Tabs -->
+      <div class="capcut-inspector-header">
+        <button type="button" class="capcut-inspector-tab" id="tabInspectorProject" data-tab="project">
+          <span>📋 Dự án</span>
+        </button>
+        <button type="button" class="capcut-inspector-tab active" id="tabInspectorDetails" data-tab="details">
+          <span>⚙️ Chi tiết</span>
+        </button>
+      </div>
+
+      <div class="capcut-inspector-scroll sidebar" id="capcutInspectorScroll">
+        <!-- CAPCUT SMART SUGGESTIONS CARD (Gợi ý thông minh) -->
+        <div class="capcut-smart-suggestions" id="boxCapcutSmartSuggestions">
+          <div class="capcut-smart-header">
+            <span class="capcut-smart-title">💎 Gợi ý thông minh</span>
+            <button type="button" class="btn-capcut-analyze" id="btnCapcutAnalyze">✦ Phân tích</button>
+          </div>
+          <div style="font-size: 10px; color: var(--capcut-text-muted);">Tối ưu màu da bé & khử ồn âm thanh chuẩn truyền hình</div>
+          <div class="capcut-smart-switches">
+            <label class="capcut-switch-row">
+              <span>✨ Làm cho màu đẹp hơn</span>
+              <span class="capcut-switch">
+                <input type="checkbox" id="chkSmartColorEnhance" checked>
+                <span class="capcut-slider"></span>
+              </span>
+            </label>
+            <label class="capcut-switch-row">
+              <span>🎨 Điều chỉnh màu đồng đều</span>
+              <span class="capcut-switch">
+                <input type="checkbox" id="chkSmartColorBalance" checked>
+                <span class="capcut-slider"></span>
+              </span>
+            </label>
+            <label class="capcut-switch-row">
+              <span>🔊 Điều chỉnh âm lượng đồng đều</span>
+              <span class="capcut-switch">
+                <input type="checkbox" id="chkSmartAudioLevel" checked>
+                <span class="capcut-slider"></span>
+              </span>
+            </label>
+            <label class="capcut-switch-row">
+              <span>🎙️ Làm cho giọng nói nghe rõ hơn</span>
+              <span class="capcut-switch">
+                <input type="checkbox" id="chkSmartVoiceIsolate" checked>
+                <span class="capcut-slider"></span>
+              </span>
+            </label>
+          </div>
+        </div>
+
+        <!-- PROJECT INFO VIEW (When "Dự án" tab is selected) -->
+        <div id="inspectorProjectView" style="display: none; background: #222228; border: 1px solid rgba(255,255,255,0.06); border-radius: 8px; padding: 10px; margin-bottom: 8px;">
+          <div style="font-size: 11px; font-weight: 800; color: #38BDF8; margin-bottom: 8px;">📋 THÔNG TIN BẢN TIN:</div>
+          <div style="display: flex; flex-direction: column; gap: 6px;">
+            <div>
+              <label style="font-size: 9.5px; color: #94A3B8; font-weight: 700; display: block; margin-bottom: 2px;">Tên học viên (BTV Nhí):</label>
+              <input type="text" id="inputAnchorName" class="form-control" value="MINH THÀNH" style="font-weight: 800; color: #FFB703; text-transform: uppercase;">
+            </div>
+            <div>
+              <label style="font-size: 9.5px; color: #94A3B8; font-weight: 700; display: block; margin-bottom: 2px;">Chức danh phát sóng:</label>
+              <input type="text" id="inputAnchorTitle" class="form-control" value="PHÓNG VIÊN NHÍ TALK11" style="font-weight: 700;">
+            </div>
+          </div>
+        </div>
+
+        <!-- 6 PILLARS CATEGORY TABS -->
       <div class="sidebar-sticky-header" id="sidebarStickyHeader">
         <!-- SIDEBAR TOP HEADER BAR (CapCut NLE Style) -->
         <div class="sidebar-top-header" id="sidebarTopHeaderBar">
@@ -542,6 +939,9 @@
       <!-- ======================================================== -->
       <!-- [MỤC 1] BỐI CẢNH TRƯỜNG QUAY CHÍNH -->
       <!-- ======================================================== -->
+
+
+        <!-- 6 CORE PILLARS IN EXACT ORDER -->
       <div class="card-box section-container" id="cardStudioTheme" data-category="pillar1 media">
         <div class="section-header-row" data-target="bodyStudioTheme">
           <span class="section-header-title">
@@ -617,6 +1017,7 @@
       <!-- ======================================================== -->
       <!-- [MỤC 2] TÁCH NỀN AI, PHÔNG XANH & CỌ THỦ CÔNG -->
       <!-- ======================================================== -->
+
       <div class="card-box section-container" id="cardStudentVideo" data-category="pillar2 media">
         <div class="section-header-row" data-target="bodyStudentVideo">
           <span class="section-header-title">
@@ -902,6 +1303,7 @@
 <!-- ======================================================== -->
       <!-- [MỤC 3] SUB, PHỤ ĐỀ, DỊCH THUẬT & AI LỒNG TIẾNG -->
       <!-- ======================================================== -->
+
       <div class="card-box section-container" id="cardSubtitles" data-category="pillar3 text">
         <div class="section-header-row" data-target="bodySubtitles">
           <span class="section-header-title">
@@ -1188,6 +1590,7 @@
       <!-- ======================================================== -->
       <!-- [MỤC 4] TỰ ĐỘNG LÀM ĐẸP NHÂN VẬT, TRẮNG DA & TĂNG SÁNG -->
       <!-- ======================================================== -->
+
       <div class="card-box section-container" id="cardBeautyEnhancer" data-category="pillar4 fx">
         <div class="section-header-row" data-target="bodyBeautyEnhancer">
           <span class="section-header-title">
@@ -1305,6 +1708,7 @@
       <!-- ======================================================== -->
       <!-- [MỤC 5] GÁN ẢNH & VIDEO VÀO MÀN HÌNH TV -->
       <!-- ======================================================== -->
+
       <div class="card-box section-container" id="cardTvMedia" data-category="pillar5 media">
         <div class="section-header-row" data-target="bodyTvMedia">
           <span class="section-header-title">
@@ -1426,6 +1830,7 @@
 <!-- ======================================================== -->
       <!-- [MỤC 6] BÀN TIỀN CẢNH & DI CHUYỂN VẬT THỂ MAGIC -->
       <!-- ======================================================== -->
+
       <div class="card-box section-container" id="cardDeskAndTransform" data-category="pillar6 fx">
         <div class="section-header-row" data-target="bodyDeskAndTransform">
           <span class="section-header-title">
@@ -1662,179 +2067,12 @@
         </div>
       </div>
 
-      <div class="section-container" id="cardSoundFX" data-category="audio">
-        <div class="section-header-row" data-target="bodySoundFX">
-          <span class="section-header-title">
-            <span class="collapse-icon">▶</span> 🔊 Hiệu Ứng Âm Thanh (Sound FX)
-          </span>
-          <div style="display: flex; gap: 4px; align-items: center;">
-            <button type="button" class="btn btn-secondary" id="btnClearAllSFX" style="padding: 2px 6px; font-size: 10px; border-color: rgba(239, 68, 68, 0.4); color: #FCA5A5;" title="Xóa tất cả hiệu ứng âm thanh khỏi Timeline" onclick="event.stopPropagation()">🗑️ Xóa Hết</button>
-            <button type="button" class="btn-toggle-section" data-target="bodySoundFX">
-              <span class="toggle-text">Mở rộng</span>
-            </button>
-          </div>
-        </div>
 
-        <div class="section-collapsible-body collapsed" id="bodySoundFX">
-          <!-- Bật / Tắt toàn bộ Sound FX & BGM -->
-          <div style="display: flex; align-items: center; justify-content: space-between; font-size: 11px; background: rgba(245, 158, 11, 0.08); padding: 5px 8px; border-radius: 6px; border: 1px solid rgba(245, 158, 11, 0.2);">
-            <label style="cursor: pointer; display: flex; align-items: center; gap: 6px; font-weight: 700; color: #FBBF24;">
-              <input type="checkbox" id="chkEnableSoundFX" checked style="accent-color: #F59E0B; width: 14px; height: 14px;">
-              <span>Bật hiệu ứng âm thanh (SFX)</span>
-            </label>
-            <span id="sfxStatusBadge" style="font-size: 10px; color: #34D399; font-weight: 700;">🔊 Đang bật</span>
-          </div>
-
-          <!-- BACKGROUND MUSIC (BGM) UPLOAD & VOLUME -->
-          <div style="background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(251, 191, 36, 0.25); border-radius: 6px; padding: 6px 8px; margin-top: 5px; display: flex; flex-direction: column; gap: 4px;">
-            <div style="display: flex; align-items: center; justify-content: space-between;">
-              <div style="display: flex; align-items: center; gap: 5px; font-size: 10.5px; font-weight: 800; color: #FBBF24;">
-                <span>🎵</span> <span>Nhạc Nền Bản Tin (BGM):</span>
-              </div>
-              <label class="btn btn-secondary" style="padding: 2px 7px; font-size: 9.5px; color: #FBBF24; border-color: rgba(251,191,36,0.4); cursor: pointer; margin-bottom: 0;">
-                ➕ Tải File Nhạc (.mp3)
-                <input type="file" id="inputBgmAudioFile" accept="audio/*" style="display: none;">
-              </label>
-            </div>
-            <div id="bgmAudioStatus" style="font-size: 9.5px; color: #94A3B8;">Chưa nạp file nhạc nền (Mặc định không có BGM)</div>
-            
-            <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 10px; color: #94A3B8; margin-top: 2px;">
-              <span>🔊 Âm lượng BGM:</span>
-              <input type="range" class="range-slider" id="sliderBgmVolume" min="0" max="100" step="5" value="40" style="accent-color: #F59E0B;">
-              <span id="valBgmVolume" style="font-family: monospace; font-size: 9.5px; color: #FBBF24; min-width: 32px; text-align: right;">40%</span>
-            </div>
-
-            <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 10px; color: #94A3B8;">
-              <span>🎚️ Âm lượng SFX:</span>
-              <input type="range" class="range-slider" id="sliderSfxMasterVolume" min="0" max="150" step="5" value="100" style="accent-color: #38BDF8;">
-              <span id="valSfxMasterVolume" style="font-family: monospace; font-size: 9.5px; color: #38BDF8; min-width: 32px; text-align: right;">100%</span>
-            </div>
-          </div>
-
-          <!-- AUTO PLACE SFX TRANSITIONS BUTTON -->
-          <div style="margin-top: 5px; display: flex; gap: 4px;">
-            <button type="button" class="btn btn-video" id="btnAutoPlaceSfxTransitions" style="width: 100%; justify-content: center; font-size: 10px; padding: 4px 8px; font-weight: 800;" title="Tự động đặt âm thanh chuyển cảnh Pop/Whoosh vào đúng mốc thời gian bắt đầu của từng clip media TV">
-              ⚡ Tự Động Gắn SFX Chuyển Cảnh Khớp Media
-            </button>
-          </div>
-
-          <!-- THANH TÁC VỤ TẢI SOUND EFFECT TỪ MẠNG XÃ HỘI (TIKTOK, CAPCUT, YOUTUBE) -->
-          <div style="background: rgba(15, 23, 42, 0.75); border: 1.5px solid rgba(16, 185, 129, 0.35); border-radius: 7px; padding: 7px 9px; margin-top: 6px; margin-bottom: 6px;">
-            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 5px;">
-              <div style="display: flex; align-items: center; gap: 5px; font-size: 10.5px; font-weight: 800; color: #34D399;">
-                <span>📥</span>
-                <span>TẢI THÊM SOUND FX TỪ MẠNG XÃ HỘI:</span>
-              </div>
-              
-            </div>
-
-            <div style="display: flex; gap: 4px;">
-              <label class="btn btn-video" style="flex: 1.4; justify-content: center; font-size: 10px; font-weight: 800; padding: 4px 6px; cursor: pointer; margin-bottom: 0; background: linear-gradient(135deg, #10B981 0%, #059669 100%);" title="Tải file âm thanh (.mp3, .wav, .m4a, .aac, .ogg) từ TikTok, CapCut, YouTube vào kho">
-                <span>➕ Tải Sound FX (.MP3, .WAV)</span>
-                <input type="file" id="inputCustomSfxFile" accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.weba" multiple style="display: none;">
-              </label>
-              
-            </div>
-            <div style="font-size: 8.5px; color: #94A3B8; margin-top: 4px;">
-              💡 Kéo thả trực tiếp file .mp3, .wav vào màn hình để nạp nhanh!
-            </div>
-          </div>
-
-          <!-- Kho 10 âm thanh kéo thả chuẩn Vlog & Phóng Sự -->
-          <div style="margin-top: 6px; font-size: 10px; color: #94A3B8; display: flex; justify-content: space-between;">
-            <span style="font-weight: 700;">Kho 10 Sound FX Chuẩn Vlog & Phóng Sự (Bấm + hoặc kéo vào Timeline):</span>
-          </div>
-          <div class="sfx-grid" id="sfxGrid" style="margin-top: 4px;">
-            <!-- 10 SFX Items -->
-          </div>
-
-          <!-- Danh sách SFX đang nằm trên Timeline -->
-          <div style="margin-top: 8px; border-top: 1px solid rgba(255,255,255,0.08); padding-top: 6px;">
-            <div style="display: flex; align-items: center; justify-content: space-between; font-size: 10.5px; font-weight: 700; color: #FBBF24; margin-bottom: 4px;">
-              <span>⏱️ Quản lý thời điểm phát SFX:</span>
-              <span id="sfxCountBadge" style="font-size: 9.5px; color: #94A3B8;">3 hiệu ứng</span>
-            </div>
-            <div id="sfxTimelineListContainer" style="display: flex; flex-direction: column; gap: 4px; max-height: 160px; overflow-y: auto; padding-right: 2px;">
-              <!-- Rendered dynamically -->
-            </div>
-          </div>
-        </div>
       </div>
-
-
-
-      <!-- 6. CHUYỂN ĐỘNG 3D & HIỆU ỨNG SỐNG ĐỘNG -->
-      <div class="section-container" id="cardCamMotion" data-category="fx">
-        <div class="section-header-row" data-target="bodyCamMotion">
-          <span class="section-header-title">
-            <span class="collapse-icon">▶</span> 🎥 Chuyển Động 3D & Ánh Sáng
-          </span>
-          <button type="button" class="btn-toggle-section" data-target="bodyCamMotion">
-            <span class="toggle-text">Mở rộng</span>
-          </button>
-        </div>
-
-        <div class="section-collapsible-body collapsed" id="bodyCamMotion">
-          <!-- CAMERA ANGLE PRESETS -->
-          <div style="background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(255, 107, 0, 0.25); border-radius: 6px; padding: 6px 8px; margin-bottom: 6px;">
-            <div style="font-size: 10px; font-weight: 700; color: #FFB703; margin-bottom: 4px;">🎬 Góc Quay Camera 3D:</div>
-            <div class="cam-angle-pills" id="camAnglePills">
-              <button type="button" class="btn-cam-pill active" data-cam="drift">Lia Tự Nhiên</button>
-              <button type="button" class="btn-cam-pill" data-cam="wide">Toàn Cảnh</button>
-              <button type="button" class="btn-cam-pill" data-cam="tv_focus">Tập Trung TV</button>
-              <button type="button" class="btn-cam-pill" data-cam="dutch_tilt">Nghiêng 3D</button>
-              <button type="button" class="btn-cam-pill" data-cam="static">Tĩnh 100%</button>
-            </div>
-          </div>
-          <!-- Hạt sương nhỏ bay lên & Đèn LED di chuyển/nháy -->
-          <!-- Hạt sương và đèn LED đã được tinh giản -->
-          <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 10.5px;">
-            <span>🎥 Lia máy:</span>
-            <input type="range" class="range-slider" id="sliderCamDrift" min="0" max="200" step="5" value="100">
-            <span id="valCamDrift" style="font-family: monospace; font-size: 10px;">100%</span>
-          </div>
-          <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 10.5px; margin-top: 3px;">
-            <span>🖼️ Chuyển động TV:</span>
-            <input type="range" class="range-slider" id="sliderTvMotion" min="0" max="200" step="5" value="100">
-            <span id="valTvMotion" style="font-family: monospace; font-size: 10px;">100%</span>
-          </div>
-        </div>
-      </div>
-
     </div>
-
-    <!-- RIGHT WORKSPACE: PREVIEW (TOP) + TIMELINE (BOTTOM - FILLING THE EMPTY SPACE) -->
-    <div class="right-workspace">
-      
-      <!-- PREVIEW PANEL (TOP) -->
-      <div class="preview-panel">
-        <div class="preview-header">
-          <h3>
-            <span style="color: #FF6B00;">🎙️ TRƯỜNG QUAY 3D TALK11 NEWS</span>
-            <span class="badge-live" id="badgeLiveFps">● 60FPS</span>
-          </h3>
-          <div style="display: flex; align-items: center; gap: 6px;">
-            <span id="labelAspectDisplay" style="font-size: 11px; color: var(--text-muted);">1920 × 1080 (16:9)</span>
-            <button type="button" class="btn btn-secondary" id="btnToggleSafeArea" style="padding: 2px 6px; font-size: 10px; color: #38BDF8;" title="Bật / Tắt khung an toàn phát sóng truyền hình (Safe Area)">📺 Khung An Toàn</button>
-            <button type="button" class="btn btn-secondary" id="btnFullscreenPreview" style="padding: 2px 6px; font-size: 10px; color: #FBBF24;" title="Xem toàn màn hình">⛶ Toàn Màn Hình</button>
-          </div>
-        </div>
-
-        <div class="preview-canvas-wrapper" id="canvasWrapper">
-          <canvas id="mainCanvas" width="1920" height="1080"></canvas>
-          <!-- SAFE AREA GUIDELINES OVERLAY -->
-          <div class="safe-area-overlay" id="safeAreaOverlay">
-            <div class="safe-area-action">
-              <span class="safe-area-label">ACTION SAFE (90%)</span>
-            </div>
-            <div class="safe-area-title">
-              <span class="safe-area-label" style="color: #FF6B00;">TITLE SAFE (80%)</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- TIMELINE PANEL (BOTTOM - OCCUPIES THE EMPTY SPACE) -->
+    </div>
+    <!-- CAPCUT BOTTOM ROW: TIMELINE TOÀN BỘ CHIỀU NGANG MÀN HÌNH (100% WIDTH) -->
+    <div class="capcut-bottom-row" id="capcutBottomTimeline">
       <div class="timeline-panel" id="bottomTimelinePanel">
         <div class="timeline-toolbar">
           <div style="display: flex; align-items: center; gap: 8px;">
@@ -1942,6 +2180,8 @@
 
     </div>
 
+
+    </div>
   </div>
 
   <!-- EXPORT PROGRESS MODAL -->

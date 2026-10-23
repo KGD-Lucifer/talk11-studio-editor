@@ -2483,9 +2483,147 @@
       });
     }
 
+    // ============================================================
+    // CAPCUT PRO WORKSPACE TABS & PLAYER BAR CONTROLLERS
+    // ============================================================
+    function initCapCutProLayout() {
+      // 1. CapCut Media Library Top Tabs Switcher
+      const mediaTabs = document.querySelectorAll('.capcut-media-tab');
+      const mediaViews = document.querySelectorAll('.capcut-media-view');
+      mediaTabs.forEach(tab => {
+        tab.addEventListener('click', () => {
+          mediaTabs.forEach(t => t.classList.remove('active'));
+          tab.classList.add('active');
+          const tabKey = tab.getAttribute('data-mediatab') || 'media';
+          const targetViewId = 'viewCapcut' + tabKey.charAt(0).toUpperCase() + tabKey.slice(1);
+          mediaViews.forEach(v => {
+            v.style.display = (v.id === targetViewId) ? 'block' : 'none';
+          });
+        });
+      });
+
+      // 2. CapCut Player Transport Bar Controls
+      const btnPlayerPlay = document.getElementById('btnPlayerPlayPause');
+      if (btnPlayerPlay) {
+        btnPlayerPlay.addEventListener('click', () => {
+          document.getElementById('btnTimelinePlayPause')?.click();
+        });
+      }
+
+      const btnPlayerStepBack = document.getElementById('btnPlayerStepBack');
+      if (btnPlayerStepBack) {
+        btnPlayerStepBack.addEventListener('click', () => {
+          if (typeof seekTimeline === 'function') {
+            seekTimeline(Math.max(0, (typeof previewCurrentSec === 'number' ? previewCurrentSec : 0) - 1.0));
+          }
+        });
+      }
+
+      const btnPlayerStepFwd = document.getElementById('btnPlayerStepForward');
+      if (btnPlayerStepFwd) {
+        btnPlayerStepFwd.addEventListener('click', () => {
+          if (typeof seekTimeline === 'function') {
+            const tot = (typeof timelineTotalDuration === 'number') ? timelineTotalDuration : 60;
+            seekTimeline(Math.min(tot, (typeof previewCurrentSec === 'number' ? previewCurrentSec : 0) + 1.0));
+          }
+        });
+      }
+
+      const btnPlayerRatio = document.getElementById('btnPlayerRatioToggle');
+      if (btnPlayerRatio) {
+        btnPlayerRatio.addEventListener('click', () => {
+          const nextRatio = (selectedAspectRatio === '16:9') ? '9:16' : '16:9';
+          setAspectRatio(nextRatio);
+          const lbl = document.getElementById('labelPlayerRatio');
+          if (lbl) lbl.textContent = nextRatio;
+        });
+      }
+
+      // 3. Timecode & Play/Pause Mutation Observer Sync
+      const pbTimeDisplay = document.getElementById('playbackTimeDisplay');
+      if (pbTimeDisplay) {
+        const syncTimecodes = () => {
+          const text = pbTimeDisplay.textContent || '';
+          const parts = text.split('/');
+          if (parts.length === 2) {
+            const curEl = document.getElementById('playerCurrentTimeDisplay');
+            const totEl = document.getElementById('playerTotalTimeDisplay');
+            if (curEl) curEl.textContent = parts[0].trim();
+            if (totEl) totEl.textContent = parts[1].trim();
+          }
+        };
+        syncTimecodes();
+        const timeObserver = new MutationObserver(syncTimecodes);
+        timeObserver.observe(pbTimeDisplay, { childList: true, characterData: true, subtree: true });
+      }
+
+      const pbIcon = document.getElementById('playPauseIcon');
+      if (pbIcon) {
+        const syncPlayIcon = () => {
+          const playerIcon = document.getElementById('playerPlayPauseIcon');
+          if (playerIcon) {
+            playerIcon.textContent = pbIcon.textContent.includes('▶') ? '▶' : '⏸';
+          }
+        };
+        syncPlayIcon();
+        const iconObserver = new MutationObserver(syncPlayIcon);
+        iconObserver.observe(pbIcon, { childList: true, characterData: true, subtree: true });
+      }
+
+      // 4. CapCut Inspector Tabs (Dự án vs Chi tiết)
+      const tabInspProject = document.getElementById('tabInspectorProject');
+      const tabInspDetails = document.getElementById('tabInspectorDetails');
+      const projView = document.getElementById('inspectorProjectView');
+
+      tabInspProject?.addEventListener('click', () => {
+        tabInspProject.classList.add('active');
+        tabInspDetails?.classList.remove('active');
+        if (projView) projView.style.display = 'block';
+      });
+
+      tabInspDetails?.addEventListener('click', () => {
+        tabInspDetails.classList.add('active');
+        tabInspProject?.classList.remove('active');
+        if (projView) projView.style.display = 'none';
+      });
+
+      // 5. CapCut Asset Grid Quick Focus (Clicking asset card focuses corresponding Pillar)
+      document.getElementById('assetCardStudentVideo')?.addEventListener('click', () => {
+        document.querySelectorAll('.capcut-asset-card').forEach(c => c.classList.remove('active'));
+        document.getElementById('assetCardStudentVideo')?.classList.add('active');
+        tabInspDetails?.click();
+        document.querySelector('.sidebar-tab-pill[data-tab="pillar2"]')?.click();
+      });
+
+      document.getElementById('assetCardTvMedia')?.addEventListener('click', () => {
+        document.querySelectorAll('.capcut-asset-card').forEach(c => c.classList.remove('active'));
+        document.getElementById('assetCardTvMedia')?.classList.add('active');
+        tabInspDetails?.click();
+        document.querySelector('.sidebar-tab-pill[data-tab="pillar5"]')?.click();
+      });
+
+      document.getElementById('assetCardStudioTheme')?.addEventListener('click', () => {
+        document.querySelectorAll('.capcut-asset-card').forEach(c => c.classList.remove('active'));
+        document.getElementById('assetCardStudioTheme')?.classList.add('active');
+        tabInspDetails?.click();
+        document.querySelector('.sidebar-tab-pill[data-tab="pillar1"]')?.click();
+      });
+
+      document.getElementById('assetCardSfxPack')?.addEventListener('click', () => {
+        document.querySelector('.capcut-media-tab[data-mediatab="audio"]')?.click();
+      });
+
+      // 6. CapCut Smart Suggestions Analyzer
+      document.getElementById('btnCapcutAnalyze')?.addEventListener('click', () => {
+        document.getElementById('btnAutoBeautyEnhance')?.click();
+        showToast('✦ AI CapCut đã tối ưu màu sắc & âm thanh đạt chuẩn phát sóng TV!');
+      });
+    }
+
     window.addEventListener('DOMContentLoaded', async () => {
       initStudioTooltips();
       initMobileViewSwitcher();
+      initCapCutProLayout();
       setAppUIMode('simple');
       setStudentBgMode('ai_auto');
       initMediaPipeSelfie();
