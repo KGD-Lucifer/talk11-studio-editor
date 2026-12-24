@@ -14,7 +14,7 @@ Thay vì thiết kế dạng khối vát màu cũ (retro 90s-2000s) tạo cảm 
    - Đồng hồ số font monospace (`19:17:00` đến `19:17:59`) đếm giây thực tế cực kỳ sống động.
    - Huy hiệu `TIN MỚI` vát cạnh màu đỏ ruby nổi bật.
    - Dải chữ tin tức chạy ngang (running ticker) mượt mà 60fps không giật lag, tự động lặp vô hạn.
-4. **Thanh Nhận Diện Học Viên (Lower Third Card)**: Thẻ kính acrylic tối màu sang trọng, viền neon cam, huy hiệu chức danh `PHÓNG VIÊN NHÍ TALK11`, tên học viên in hoa nổi bật và tiêu đề phóng sự kèm icon ▶.
+4. **Thanh Nhận Diện Học Viên (Lower Third Card)**: Thẻ kính acrylic tối màu sang trọng, viền neon cam, huy hiệu chức danh `BIÊN TẬP VIÊN NHÍ TALK11`, tên học viên in hoa nổi bật và tiêu đề phóng sự kèm icon ▶.
 
 ---
 

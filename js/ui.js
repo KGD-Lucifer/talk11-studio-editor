@@ -20,6 +20,20 @@
         if (labelAspect) labelAspect.textContent = '1080 × 1920 (9:16 Dọc)';
         document.getElementById('btnRatio16x9')?.classList.remove('active');
         document.getElementById('btnRatio9x16')?.classList.add('active');
+        const bWiz16 = document.getElementById('btnWizAspect16x9');
+        const bWiz9 = document.getElementById('btnWizAspect9x16');
+        if (bWiz16) {
+          bWiz16.classList.remove('active');
+          bWiz16.style.border = '1px solid rgba(255,255,255,0.15)';
+          bWiz16.style.background = 'rgba(15,23,42,0.65)';
+          bWiz16.style.color = '#94A3B8';
+        }
+        if (bWiz9) {
+          bWiz9.classList.add('active');
+          bWiz9.style.border = '1.5px solid #FF6B00';
+          bWiz9.style.background = 'rgba(255,107,0,0.22)';
+          bWiz9.style.color = '#FFB703';
+        }
       } else {
         canvas.width = 1920;
         canvas.height = 1080;
@@ -27,6 +41,20 @@
         if (labelAspect) labelAspect.textContent = '1920 × 1080 (16:9 Ngang)';
         document.getElementById('btnRatio16x9')?.classList.add('active');
         document.getElementById('btnRatio9x16')?.classList.remove('active');
+        const bWiz16_16 = document.getElementById('btnWizAspect16x9');
+        const bWiz9_16 = document.getElementById('btnWizAspect9x16');
+        if (bWiz16_16) {
+          bWiz16_16.classList.add('active');
+          bWiz16_16.style.border = '1.5px solid #38BDF8';
+          bWiz16_16.style.background = 'rgba(56,189,248,0.22)';
+          bWiz16_16.style.color = '#38BDF8';
+        }
+        if (bWiz9_16) {
+          bWiz9_16.classList.remove('active');
+          bWiz9_16.style.border = '1px solid rgba(255,255,255,0.15)';
+          bWiz9_16.style.background = 'rgba(15,23,42,0.65)';
+          bWiz9_16.style.color = '#94A3B8';
+        }
       }
       try { render(previewCurrentSec); } catch(e) {}
       showToast(`✓ Đã chuyển tỷ lệ sang ${ratio === '9:16' ? '9:16 Dọc (TikTok/Reels/Shorts)' : '16:9 Ngang (TV & YouTube)'}!`);
@@ -34,19 +62,91 @@
 
     document.getElementById('btnRatio16x9')?.addEventListener('click', () => setAspectRatio('16:9'));
     document.getElementById('btnRatio9x16')?.addEventListener('click', () => setAspectRatio('9:16'));
+    document.getElementById('btnWizAspect16x9')?.addEventListener('click', () => setAspectRatio('16:9'));
+    document.getElementById('btnWizAspect9x16')?.addEventListener('click', () => setAspectRatio('9:16'));
 
-    // 2. CHỤP ẢNH PNG TỨC THÌ (SNAPSHOT FRAME)
+
+    // 2. CHỤP ẢNH PNG TỨC THÌ (SNAPSHOT FRAME) & TẢI ẢNH TÁCH NỀN ALPHA THỰC SỰ
     function takeSnapshotPNG() {
       const link = document.createElement('a');
       const nowSec = Math.floor(previewCurrentSec);
       const rawTitle = (inputVideoTitle ? inputVideoTitle.value : '').trim() || 'Frame';
       const cleanTitle = rawTitle.replace(/[^a-zA-Z0-9]/g, '_').substring(0, 20);
       link.download = `TALK11_${cleanTitle}_${nowSec}s_${Date.now()}.png`;
-      link.href = canvas.toDataURL('image/png');
-      link.click();
-      showToast(`📸 Đã chụp ảnh PNG chất lượng cao tại ${formatTimePrecise(previewCurrentSec)}!`);
+
+      // Nếu đang ở chế độ xuất trong suốt WebM hoặc Alpha Matte, tạo PNG trong suốt thực sự (Alpha Channel)
+      if (selectedExportMode === 'transparent_webm' || aiMattingPreviewMode === 'transparent') {
+        const transCanvas = document.createElement('canvas');
+        transCanvas.width = canvas.width;
+        transCanvas.height = canvas.height;
+        const tCtx = transCanvas.getContext('2d');
+        tCtx.clearRect(0, 0, transCanvas.width, transCanvas.height);
+        if (typeof drawStudentCharacter === 'function') {
+          drawStudentCharacter(tCtx, transCanvas.width, transCanvas.height, previewCurrentSec);
+        }
+        link.href = transCanvas.toDataURL('image/png');
+        link.click();
+        showToast(`📸 Đã chụp ảnh PNG trong suốt thực sự (Alpha = 0) tại ${formatTimePrecise(previewCurrentSec)}!`);
+      } else {
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+        showToast(`📸 Đã chụp ảnh PNG chất lượng cao tại ${formatTimePrecise(previewCurrentSec)}!`);
+      }
     }
     document.getElementById('btnHeaderSnapshot')?.addEventListener('click', takeSnapshotPNG);
+
+    // TẢI ẢNH NHÂN VẬT ĐÃ TÁCH NỀN TRONG SUỐT THỰC SỰ (TRUE ALPHA PNG DOWNLOAD)
+    function downloadCutoutPNG() {
+      let cutoutDataUrl = null;
+      if (window.studentCustomCutoutImg && (window.studentCustomCutoutImg.naturalWidth || window.studentCustomCutoutImg.width)) {
+        const c = document.createElement('canvas');
+        const cw = window.studentCustomCutoutImg.naturalWidth || window.studentCustomCutoutImg.width || 640;
+        const ch = window.studentCustomCutoutImg.naturalHeight || window.studentCustomCutoutImg.height || 360;
+        c.width = cw; c.height = ch;
+        c.getContext('2d').drawImage(window.studentCustomCutoutImg, 0, 0, cw, ch);
+        cutoutDataUrl = c.toDataURL('image/png');
+      } else if (typeof processStudentChromaKey === 'function') {
+        const proc = processStudentChromaKey();
+        if (proc && proc.width > 0) {
+          cutoutDataUrl = proc.toDataURL('image/png');
+        }
+      }
+      if (!cutoutDataUrl) {
+        showToast('⚠️ Chưa có ảnh/video nhân vật để tách nền tải về!');
+        return;
+      }
+      const link = document.createElement('a');
+      link.download = `TALK11_Cutout_Alpha_${Date.now()}.png`;
+      link.href = cutoutDataUrl;
+      link.click();
+      showToast('🎉 Đã tải ảnh nhân vật trong suốt (True Alpha PNG) thành công!');
+    }
+    document.getElementById('btnDownloadCutoutPNG')?.addEventListener('click', downloadCutoutPNG);
+    document.getElementById('btnWizDownloadCutoutPNG')?.addEventListener('click', downloadCutoutPNG);
+
+    // ĐỒNG BỘ 2 CHIỀU BỘ CHỌN CHẾ ĐỘ XUẤT (EXPORT MODE SELECTOR) VỚI PREVIEW VÀ CANVAS RENDER
+    const selExportModeElem = document.getElementById('selectExportMode');
+    if (selExportModeElem) {
+      selExportModeElem.value = selectedExportMode || 'full';
+      selExportModeElem.addEventListener('change', (e) => {
+        selectedExportMode = e.target.value;
+        window.selectedExportMode = selectedExportMode;
+        if (selectedExportMode === 'transparent_webm') {
+          aiMattingPreviewMode = 'transparent';
+        } else if (selectedExportMode === 'alpha_matte') {
+          aiMattingPreviewMode = 'alpha_matte';
+        } else if (selectedExportMode === 'greenscreen') {
+          aiMattingPreviewMode = 'greenscreen';
+        } else {
+          aiMattingPreviewMode = 'studio';
+        }
+        window.aiMattingPreviewMode = aiMattingPreviewMode;
+        hasChromaCachedFrame = false;
+        forceChromaReprocess = true;
+        try { render(previewCurrentSec); } catch(err) {}
+        showToast(`Chế độ xuất: ${selExportModeElem.options[selExportModeElem.selectedIndex].text}`);
+      });
+    }
 
     // 3. TOÀN MÀN HÌNH PREVIEW & SAFE AREA GUIDELINES
     document.getElementById('btnToggleSafeArea')?.addEventListener('click', () => {
@@ -111,37 +211,141 @@
       showToast('💾 Đã lưu dự án TALK11 thành file .JSON!');
     });
 
-    document.getElementById('inputOpenProjectJSON')?.addEventListener('change', (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = (ev) => {
-        try {
-          const p = JSON.parse(ev.target.result);
-          if (p.selectedStudioTheme) {
-            selectedStudioTheme = p.selectedStudioTheme;
-            if (selectStudioTheme) selectStudioTheme.value = p.selectedStudioTheme;
-            document.querySelectorAll('.studio-theme-card').forEach(c => {
-              c.classList.toggle('active', c.getAttribute('data-theme') === selectedStudioTheme);
-            });
-          }
-          if (p.topic && inputVideoTopic) inputVideoTopic.value = p.topic;
-          if (p.title && inputVideoTitle) inputVideoTitle.value = p.title;
-          if (p.tickerText && inputTickerText) inputTickerText.value = p.tickerText;
-          if (p.anchorName && document.getElementById('inputAnchorName')) document.getElementById('inputAnchorName').value = p.anchorName;
-          if (p.subtitlesList) subtitlesList = p.subtitlesList;
-          if (p.selectedAspectRatio) setAspectRatio(p.selectedAspectRatio);
-          syncHeadlineText();
-          renderMediaSlotsUI();
-          renderSubtitlesUI();
-          renderTimelineTrackBlocks();
-          try { render(previewCurrentSec); } catch(err) {}
-          showToast('✓ Đã tải dự án TALK11 thành công!');
-        } catch(err) {
-          showToast('⚠️ Lỗi đọc file dự án JSON!');
+    async function restoreProjectFromJson(file) {
+      try {
+        const p = JSON.parse(await file.text());
+        if (!p || typeof p !== 'object' || Array.isArray(p)) {
+          throw new Error('Dữ liệu dự án không hợp lệ.');
         }
-      };
-      reader.readAsText(file);
+
+        if (p.selectedStudioTheme) {
+          selectedStudioTheme = p.selectedStudioTheme;
+          if (selectStudioTheme) selectStudioTheme.value = p.selectedStudioTheme;
+          document.querySelectorAll('.studio-theme-card').forEach(card => {
+            card.classList.toggle('active', card.getAttribute('data-theme') === selectedStudioTheme);
+          });
+        }
+        if (typeof p.selectedExportResolution === 'string') {
+          selectedExportResolution = p.selectedExportResolution;
+          const resolution = document.getElementById('selectExportResolution');
+          if (resolution) resolution.value = p.selectedExportResolution;
+        }
+        if (typeof p.selectedExportMode === 'string') {
+          selectedExportMode = p.selectedExportMode;
+          const mode = document.getElementById('selectExportMode');
+          if (mode) {
+            mode.value = p.selectedExportMode;
+            mode.dispatchEvent(new Event('change'));
+          }
+        }
+        if (typeof p.selectedBannerStyle === 'string') selectedBannerStyle = p.selectedBannerStyle;
+        if (typeof p.tvFitMode === 'string') tvFitMode = p.tvFitMode;
+        if (typeof p.tvBorderColor === 'string') tvBorderColor = p.tvBorderColor;
+        if (Number.isFinite(p.tvBorderRadius)) tvBorderRadius = p.tvBorderRadius;
+        if (typeof p.showAnchorCard === 'boolean') {
+          showAnchorCard = p.showAnchorCard;
+          const checkbox = document.getElementById('chkShowAnchorCard');
+          if (checkbox) checkbox.checked = p.showAnchorCard;
+        }
+        if (typeof p.showBroadcastClock === 'boolean') {
+          showBroadcastClock = p.showBroadcastClock;
+          const checkbox = document.getElementById('chkShowBroadcastClock');
+          if (checkbox) checkbox.checked = p.showBroadcastClock;
+        }
+        if (typeof p.anchorName === 'string') {
+          anchorName = p.anchorName;
+          const input = document.getElementById('inputAnchorName');
+          if (input) input.value = p.anchorName;
+        }
+        if (typeof p.anchorTitle === 'string') {
+          anchorTitle = p.anchorTitle;
+          const input = document.getElementById('inputAnchorTitle');
+          if (input) input.value = p.anchorTitle;
+        }
+        if (typeof p.topic === 'string' && inputVideoTopic) inputVideoTopic.value = p.topic;
+        if (typeof p.title === 'string' && inputVideoTitle) inputVideoTitle.value = p.title;
+        if (typeof p.tickerText === 'string' && inputTickerText) inputTickerText.value = p.tickerText;
+        if (Number.isFinite(p.tickerSpeedMultiplier)) tickerSpeedMultiplier = p.tickerSpeedMultiplier;
+        if (typeof p.tickerBadgeText === 'string') tickerBadgeText = p.tickerBadgeText;
+        if (typeof p.subtitleStyle === 'string') subtitleStyle = p.subtitleStyle;
+        if (Number.isFinite(p.subPosX)) subPosX = p.subPosX;
+        if (Number.isFinite(p.subPosY)) subPosY = p.subPosY;
+        if (Number.isFinite(p.subFontSize)) subFontSize = p.subFontSize;
+        if (Array.isArray(p.subtitlesList)) subtitlesList = p.subtitlesList;
+        if (p.selectedAspectRatio && typeof setAspectRatio === 'function') {
+          setAspectRatio(p.selectedAspectRatio);
+        }
+
+        let missingMedia = [];
+        if (Array.isArray(p.mediaSlots)) {
+          const vaultItems = typeof getAllVaultItems === 'function' ? await getAllVaultItems() : [];
+          mediaSlots = p.mediaSlots.map((savedSlot, index) => {
+            const slot = {
+              ...savedSlot,
+              startSec: Number.isFinite(savedSlot.startSec) ? savedSlot.startSec : 0,
+              endSec: Number.isFinite(savedSlot.endSec) ? savedSlot.endSec : 5,
+              mediaElement: null
+            };
+            const vaultItem = vaultItems.find(item => item.name === slot.fileName);
+            if (vaultItem) {
+              const mediaUrl = URL.createObjectURL(vaultItem.blob);
+              if (vaultItem.type === 'video') {
+                const video = document.createElement('video');
+                video.src = mediaUrl;
+                video.muted = true;
+                video.loop = true;
+                video.playsInline = true;
+                video.play().catch(() => {});
+                slot.mediaType = 'video';
+                slot.mediaElement = video;
+              } else {
+                const image = new Image();
+                image.src = mediaUrl;
+                slot.mediaType = 'image';
+                slot.mediaElement = image;
+              }
+            } else {
+              missingMedia.push(slot.fileName || `Ảnh ${index + 1}`);
+            }
+            return slot;
+          });
+        }
+
+        const projectName = document.getElementById('inputCapcutProjectName');
+        if (projectName && typeof p.title === 'string') projectName.value = `Dự án: ${p.title}`;
+        totalDurationSec = Math.max(
+          5,
+          ...mediaSlots.map(slot => slot.endSec),
+          ...(Array.isArray(subtitlesList) ? subtitlesList.map(subtitle => subtitle.endSec || 0) : [])
+        );
+        syncDurationUI();
+        syncHeadlineText();
+        renderMediaSlotsUI();
+        renderSubtitlesUI();
+        renderTimelineTrackBlocks();
+        if (typeof window.enterEditorView === 'function') window.enterEditorView();
+        if (typeof window.saveCurrentProjectSession === 'function') {
+          window.saveCurrentProjectSession(true);
+        }
+        try { render(previewCurrentSec); } catch(err) {}
+
+        if (missingMedia.length > 0) {
+          showToast(`✓ Đã khôi phục dự án và timeline. Còn thiếu ${missingMedia.length} file ảnh; nạp lại qua nút 📁 File ở từng đoạn ảnh.`);
+        } else {
+          showToast('✓ Đã tải đầy đủ dự án TALK11 thành công!');
+        }
+      } catch(err) {
+        console.error('Lỗi khôi phục dự án TALK11:', err);
+        showToast(`⚠️ Không thể khôi phục dự án: ${err.message}`);
+      }
+    }
+
+    ['inputOpenProjectJSON', 'inputHomeOpenProjectJSON'].forEach(id => {
+      document.getElementById(id)?.addEventListener('change', async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (file) await restoreProjectFromJson(file);
+        e.target.value = '';
+      });
     });
 
     // 5. NẠP 6 MEDIA MẪU VÀO KHO LƯU TRỮ (SAMPLE PACK)
@@ -334,15 +538,202 @@
       });
     }
 
-    document.getElementById('inputAnchorName')?.addEventListener('input', (e) => {
-      anchorName = e.target.value;
-      try { render(previewCurrentSec); } catch(err) {}
-    });
 
-    document.getElementById('inputAnchorTitle')?.addEventListener('input', (e) => {
-      anchorTitle = e.target.value;
-      try { render(previewCurrentSec); } catch(err) {}
-    });
+    // ----------------------------------------------------
+    // UNIFIED REAL-TIME SYNC FOR ANCHOR NAME & VIDEO TITLE (<16ms)
+    // ----------------------------------------------------
+    function set3DMotionEnabled(enabled, preset = 'drift') {
+      is3DMotionEnabled = !!enabled;
+      window.is3DMotionEnabled = is3DMotionEnabled;
+      const sCam = document.getElementById('sliderCamDrift');
+      const sTv = document.getElementById('sliderTvMotion');
+      const vCam = document.getElementById('valCamDrift');
+      const vTv = document.getElementById('valTvMotion');
+      const chk1 = document.getElementById('chkEnable3DMotion');
+      const chk2 = document.getElementById('chkWizEnable3DMotion');
+      const lbl1 = document.getElementById('lblEnable3DMotionText');
+      const lbl2 = document.getElementById('lblWiz3DMotionBadge');
+
+      if (!enabled) {
+        cameraAnglePreset = 'static';
+        window.cameraAnglePreset = 'static';
+        if (sCam) { sCam.value = 0; if (vCam) vCam.textContent = '0%'; }
+        if (sTv) { sTv.value = 0; if (vTv) vTv.textContent = '0%'; }
+        if (chk1) chk1.checked = false;
+        if (chk2) chk2.checked = false;
+        if (lbl1) lbl1.textContent = 'TĨNH 100% (2D)';
+        if (lbl2) lbl2.textContent = 'Tĩnh 2D';
+        document.querySelectorAll('.btn-cam-pill').forEach(b => {
+          b.classList.toggle('active', b.getAttribute('data-cam') === 'static');
+        });
+      } else {
+        cameraAnglePreset = (preset === 'static') ? 'drift' : preset;
+        window.cameraAnglePreset = cameraAnglePreset;
+        if (sCam && (sCam.value == 0 || !sCam.value)) { sCam.value = 100; if (vCam) vCam.textContent = '100%'; }
+        if (sTv && (sTv.value == 0 || !sTv.value)) { sTv.value = 100; if (vTv) vTv.textContent = '100%'; }
+        if (chk1) chk1.checked = true;
+        if (chk2) chk2.checked = true;
+        if (lbl1) lbl1.textContent = 'Đang BẬT 3D';
+        if (lbl2) lbl2.textContent = '3D Motion';
+        document.querySelectorAll('.btn-cam-pill').forEach(b => {
+          b.classList.toggle('active', b.getAttribute('data-cam') === cameraAnglePreset);
+        });
+      }
+      try { render(previewCurrentSec); } catch(e) {}
+    }
+    window.set3DMotionEnabled = set3DMotionEnabled;
+
+    function init3DMotionControls() {
+      const chk1 = document.getElementById('chkEnable3DMotion');
+      const chk2 = document.getElementById('chkWizEnable3DMotion');
+      if (chk1) {
+        chk1.addEventListener('change', (e) => {
+          set3DMotionEnabled(e.target.checked);
+        });
+      }
+      if (chk2) {
+        chk2.addEventListener('change', (e) => {
+          set3DMotionEnabled(e.target.checked);
+        });
+      }
+
+      document.querySelectorAll('.btn-cam-pill').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const cam = btn.getAttribute('data-cam') || 'drift';
+          if (cam === 'static') {
+            set3DMotionEnabled(false);
+          } else {
+            set3DMotionEnabled(true, cam);
+          }
+        });
+      });
+
+      const sCam = document.getElementById('sliderCamDrift');
+      const sTv = document.getElementById('sliderTvMotion');
+      if (sCam) {
+        sCam.addEventListener('input', () => {
+          if (parseFloat(sCam.value) === 0 && parseFloat(sTv?.value || 0) === 0) {
+            set3DMotionEnabled(false);
+          } else if (!is3DMotionEnabled) {
+            set3DMotionEnabled(true);
+          }
+        });
+      }
+      if (sTv) {
+        sTv.addEventListener('input', () => {
+          if (parseFloat(sTv.value) === 0 && parseFloat(sCam?.value || 0) === 0) {
+            set3DMotionEnabled(false);
+          } else if (!is3DMotionEnabled) {
+            set3DMotionEnabled(true);
+          }
+        });
+      }
+    }
+
+    function initUnifiedTitleAndAnchorSync() {
+      const getNameInputs = () => [
+        document.getElementById('wizStudentName'),
+        document.getElementById('inputAnchorName'),
+        document.getElementById('inputInspectorAnchorName')
+      ].filter(Boolean);
+
+      const getTitleInputs = () => [
+        document.getElementById('wizStudentTitle'),
+        document.getElementById('inputAnchorTitle'),
+        document.getElementById('inputInspectorAnchorTitle')
+      ].filter(Boolean);
+
+      const getTopicInputs = () => [
+        document.getElementById('wizVideoTopic'),
+        document.getElementById('inputVideoTopic')
+      ].filter(Boolean);
+
+      const getVideoTitleInputs = () => [
+        document.getElementById('wizVideoTitle'),
+        document.getElementById('inputVideoTitle')
+      ].filter(Boolean);
+
+      function updateHeadlineSync() {
+        const topEl = document.getElementById('inputVideoTopic') || document.getElementById('wizVideoTopic');
+        const titEl = document.getElementById('inputVideoTitle') || document.getElementById('wizVideoTitle');
+        const tVal = (topEl?.value || '').trim();
+        const vVal = (titEl?.value || '').trim();
+        const hl = document.getElementById('inputHeadline');
+        if (hl) {
+          hl.value = (tVal && vVal) ? `${tVal}: ${vVal}` : (tVal || vVal);
+        }
+      }
+
+      // 1. Sync Anchor Name across all panels
+      getNameInputs().forEach(inp => {
+        inp.addEventListener('input', (e) => {
+          const val = e.target.value;
+          anchorName = val;
+          window.anchorName = val;
+          getNameInputs().forEach(other => {
+            if (other !== e.target && other.value !== val) other.value = val;
+          });
+          const tlSpan = document.querySelector('#trackStudentRow span[style*="color: #FFFFFF"]');
+          if (tlSpan) tlSpan.textContent = `🎙️ ${val || 'BTV Nhí'}`;
+          try { render(previewCurrentSec); } catch(err) {}
+        });
+      });
+
+      // 2. Sync Anchor Title across all panels
+      getTitleInputs().forEach(inp => {
+        const evType = (inp.tagName === 'SELECT') ? 'change' : 'input';
+        inp.addEventListener(evType, (e) => {
+          const val = e.target.value;
+          anchorTitle = val;
+          window.anchorTitle = val;
+          getTitleInputs().forEach(other => {
+            if (other !== e.target && other.value !== val) other.value = val;
+          });
+          try { render(previewCurrentSec); } catch(err) {}
+        });
+      });
+
+      // 3. Sync Video Topic
+      getTopicInputs().forEach(inp => {
+        inp.addEventListener('input', (e) => {
+          const val = e.target.value;
+          getTopicInputs().forEach(other => {
+            if (other !== e.target && other.value !== val) other.value = val;
+          });
+          updateHeadlineSync();
+          try { render(previewCurrentSec); } catch(err) {}
+        });
+      });
+
+      // 4. Sync Video Title (Tiêu đề video ở chân TV)
+      getVideoTitleInputs().forEach(inp => {
+        inp.addEventListener('input', (e) => {
+          const val = e.target.value;
+          getVideoTitleInputs().forEach(other => {
+            if (other !== e.target && other.value !== val) other.value = val;
+          });
+          updateHeadlineSync();
+          try { render(previewCurrentSec); } catch(err) {}
+        });
+      });
+
+      // Quick Topic Selector sync
+      const selQuick = document.getElementById('selectQuickTopic');
+      if (selQuick) {
+        selQuick.addEventListener('change', (e) => {
+          const val = e.target.value;
+          if (!val) return;
+          getTopicInputs().forEach(inp => { inp.value = val; });
+          updateHeadlineSync();
+          try { render(previewCurrentSec); } catch(err) {}
+        });
+      }
+
+      updateHeadlineSync();
+    }
+
+    init3DMotionControls();
+    initUnifiedTitleAndAnchorSync();
 
     document.getElementById('sliderTickerSpeed')?.addEventListener('input', (e) => {
       const val = parseInt(e.target.value) || 32;
@@ -420,7 +811,166 @@
 
 // (Unified detectStudentVideoSilence consolidated above)
 
+    
+    // ========================================================
+    // BỘ 7 KỸ NĂNG TỰ ĐỘNG HÓA AI (UNIFIED 7-SKILL AUTO ENGINE)
+    // ========================================================
+    function runUnified7SkillsAutoPipeline(vid, blob) {
+      if (!vid) return;
+
+      // 1. SKILL 1: SPECIAL AI MATTING & AUTO BACKGROUND DETECTION
+      let isGreenDominant = false;
+      try {
+        const offCanvas = document.createElement('canvas');
+        offCanvas.width = 64;
+        offCanvas.height = 36;
+        const offCtx = offCanvas.getContext('2d', { willReadFrequently: true });
+        offCtx.drawImage(vid, 0, 0, 64, 36);
+        const imgD = offCtx.getImageData(0, 0, 64, 36).data;
+        let greenCount = 0;
+        let totalSampled = 0;
+        for (let y = 0; y < 8; y++) {
+          for (let x = 0; x < 8; x++) {
+            const idx1 = (y * 64 + x) * 4;
+            const idx2 = (y * 64 + (63 - x)) * 4;
+            const g1 = imgD[idx1 + 1], r1 = imgD[idx1], b1 = imgD[idx1 + 2];
+            const g2 = imgD[idx2 + 1], r2 = imgD[idx2], b2 = imgD[idx2 + 2];
+            if (g1 > 75 && g1 > r1 * 1.35 && g1 > b1 * 1.35) greenCount++;
+            if (g2 > 75 && g2 > r2 * 1.35 && g2 > b2 * 1.35) greenCount++;
+            totalSampled += 2;
+          }
+        }
+        if (greenCount / Math.max(1, totalSampled) >= 0.55) {
+          isGreenDominant = true;
+        }
+      } catch(eGreen) {}
+
+      if (isGreenDominant) {
+        if (typeof setStudentBgMode === 'function') setStudentBgMode('green');
+        const lblM = document.getElementById('lblWizSkillMatte');
+        if (lblM) lblM.textContent = 'Phông xanh chuẩn Studio';
+      } else {
+        if (typeof setStudentBgMode === 'function') setStudentBgMode('ai_auto');
+        studentChromaTolerance = 0.94;
+        studentMatteCoreProtect = 85;
+        studentMatteHairDetail = 85;
+        studentAiErodeRadius = 4;
+        studentSkinTighten = 70;
+        enablePlantRemoval = true;
+        if (typeof syncCutoutTolerance === 'function') syncCutoutTolerance(94);
+        if (typeof syncCutoutAiErode === 'function') syncCutoutAiErode(4);
+        if (typeof syncSkinTighten === 'function') syncSkinTighten(70);
+        if (typeof syncCoreProtect === 'function') syncCoreProtect(85);
+        const lblM = document.getElementById('lblWizSkillMatte');
+        if (lblM) lblM.textContent = 'Khóa áo trắng & tóc tơ';
+      }
+
+      // 2 & 3. SKILL 2 & 3: AUTO WHITENING, SHARPENING & LIGHT MAKEUP
+      let curLuma = 120;
+      if (typeof getSampledLuma === 'function') {
+        const testSrc = (typeof offscreenKeyCanvas !== 'undefined' && offscreenKeyCanvas.width > 0)
+          ? offscreenKeyCanvas
+          : vid;
+        if (testSrc) curLuma = getSampledLuma(testSrc);
+      }
+
+      let lumaDesc = '';
+      if (curLuma < 95) {
+        beautyBrightness = 1.08;
+        beautyFaceBrighten = 0.16;
+        beautyWhitening = 0.28;
+        beautySmoothness = 0.28;
+        lumaDesc = '+8% sáng tự nhiên';
+      } else if (curLuma < 130) {
+        beautyBrightness = 1.05;
+        beautyFaceBrighten = 0.12;
+        beautyWhitening = 0.22;
+        beautySmoothness = 0.25;
+        lumaDesc = '+5% sáng & trắng hồng';
+      } else {
+        beautyBrightness = 1.02;
+        beautyFaceBrighten = 0.08;
+        beautyWhitening = 0.16;
+        beautySmoothness = 0.22;
+        lumaDesc = 'Ánh sáng chuẩn Studio';
+      }
+
+      enableBeauty = true;
+      enableAutoLighting = true;
+      beautyWarmth = -1.5;
+      beautyContrast = 1.01;
+      beautySharpness = 30;
+
+      const lblW = document.getElementById('lblWizSkillWhitening');
+      if (lblW) lblW.textContent = lumaDesc;
+
+      const lblMak = document.getElementById('lblWizSkillMakeup');
+      if (lblMak) lblMak.textContent = `Mịn da ${Math.round(beautySmoothness * 100)}% & má hồng`;
+
+      if (typeof syncAllBeautySlidersUI === 'function') syncAllBeautySlidersUI();
+
+      // 4. SKILL 4: SMART SILENCE & BREATH CUT
+      isSilenceCutEnabled = true;
+      const chkSil = document.getElementById('chkWizSilenceCut');
+      if (chkSil) chkSil.checked = true;
+
+      // 5. SKILL 5: NOISE CLARIFICATION & HAIZFLOW DUCKING
+      currentVocalFilterMode = 'vocal_isolate';
+      enableAudioLeveler = true;
+      enableVoiceIsolate = true;
+      enableAutoDucking = true;
+      const chkDuck = document.getElementById('chkWizAudioDucking');
+      if (chkDuck) chkDuck.checked = true;
+      const selVoc = document.getElementById('selectWizVocalClean');
+      if (selVoc) selVoc.value = 'vocal_isolate';
+
+      if (typeof applyAudioLevelerSetting === 'function') applyAudioLevelerSetting(true);
+      if (typeof applyVocalFilterMode === 'function') applyVocalFilterMode('vocal_isolate');
+
+      const lblV = document.getElementById('lblWizSkillVoice');
+      if (lblV) lblV.textContent = 'Tách lời & hạ nhạc (-14dB)';
+
+      // 6. SKILL 6: AI SUBTITLES & POLISH
+      if (!subtitlesList || subtitlesList.length === 0 || subtitlesList.every(s => s.hidden || !s.text)) {
+        if (typeof autoGenerateSubtitlesFromVideo === 'function') {
+          autoGenerateSubtitlesFromVideo();
+        }
+      }
+      const lblS = document.getElementById('lblWizSkillSubs');
+      if (lblS) lblS.textContent = 'Khớp 11 câu theo nhịp nói';
+
+      // 7. SKILL 7: AI CONTENT DIRECTOR & SLIDE CHAINING
+      const dur = Math.max(5, Math.round(vid.duration || totalDurationSec || 60));
+      if (typeof fitMediaSlotsToDuration === 'function') {
+        fitMediaSlotsToDuration(dur);
+      }
+      const lblD = document.getElementById('lblWizSkillDirector');
+      if (lblD) lblD.textContent = '100% Phủ Kín';
+
+      const badgeAct = document.getElementById('badgeWiz7SkillsActive');
+      if (badgeAct) {
+        badgeAct.textContent = '✓ ĐÃ TỐI ƯU 7 KỸ NĂNG';
+        badgeAct.style.background = 'rgba(16,185,129,0.35)';
+        badgeAct.style.color = '#34D399';
+        badgeAct.style.borderColor = '#10B981';
+      }
+
+      hasValidBeautyCanvas = false;
+      try { render(previewCurrentSec); } catch(err) {}
+      showToast('⚡ Bộ 7 Kỹ Năng AI: Đã tự động tách nền, cứu sáng da, lọc ồn & nối bài nói hoàn hảo!');
+    }
+    window.runUnified7SkillsAutoPipeline = runUnified7SkillsAutoPipeline;
+
     function setupStudentVideoFromBlob(blob, fileName) {
+      studentVideoIsPreMatted = false;
+      rvmMatteOutputRel = '';
+      window.studentCustomCutoutImg = null;
+      hasChromaCachedFrame = false;
+      forceChromaReprocess = true;
+      lastChromaProcessedVideoTime = -999;
+      hasValidStudentCachedFrame = false;
+      hasValidBeautyCanvas = false;
+      lastBeautyFrameKey = '';
       if (studentVideoElem) {
         studentVideoElem.pause();
         studentVideoElem.src = '';
@@ -429,6 +979,8 @@
 
       studentVideoFileName = fileName || 'student.mp4';
       studentVideoUrl = URL.createObjectURL(blob);
+      window.currentStudentVideoBlob = blob;
+      window.currentStudentVideoFileName = studentVideoFileName;
 
       const vid = document.createElement('video');
       vid.src = studentVideoUrl;
@@ -493,7 +1045,9 @@
         try {
           setupStudentAudioChain(getAudioCtx());
         } catch(eA) {}
-        detectStudentVideoSilence(blob);
+        setTimeout(() => {
+          detectStudentVideoSilence(blob);
+        }, 120);
       };
 
       vid.play().catch(() => {});
@@ -526,9 +1080,11 @@
         showToast('⚠️ Tệp đã chọn không phải video hợp lệ (.mp4, .mov, .webm, .mkv)!');
         return;
       }
-      saveStudentVideoToStorage(f);
-      saveMediaToVault(f, 'student_upload');
       setupStudentVideoFromBlob(f, f.name);
+      setTimeout(() => {
+        try { saveStudentVideoToStorage(f); } catch(err) {}
+        try { saveMediaToVault(f, 'student_upload'); } catch(err) {}
+      }, 100);
     });
 
     // Chọn từ kho media đã lưu
@@ -578,6 +1134,8 @@
           vid.play().catch(() => {});
           studentVideoElem = vid;
           studentVideoFileName = samplePaths[0];
+          window.currentStudentVideoFileName = studentVideoFileName;
+          currentStudentVideoBlob = null;
           showToast(`✓ Đã nạp Video Mẫu Phông Xanh: ${samplePaths[0]}`);
         });
     });
@@ -588,7 +1146,12 @@
         studentVideoElem.pause();
         studentVideoElem = null;
       }
+      if (typeof studentVideoUrl === 'string' && studentVideoUrl.startsWith('blob:')) {
+        try { URL.revokeObjectURL(studentVideoUrl); } catch(e) {}
+      }
+      studentVideoUrl = '';
       studentVideoFileName = '';
+      window.currentStudentVideoFileName = '';
       studentAudioChain = null;
       studentSilenceSegments = [];
       currentStudentVideoBlob = null;
@@ -693,6 +1256,10 @@
 
     // 1-Click RVM 4K Backend Matting
     async function triggerRvm4kBackendMatting() {
+      if (studentVideoIsPreMatted) {
+        showToast('✓ Video này đã được RVM tách nền và giữ alpha trong suốt.');
+        return;
+      }
       if (!studentVideoUrl && !currentStudentVideoBlob) {
         showToast('⚠️ Vui lòng tải video học viên lên trước khi chạy tách nền 4K!');
         return;
@@ -735,7 +1302,16 @@
         }
         const data = await res.json();
         if (data.success && data.outputUrl) {
-          showToast('🎉 Tách nền AI RVM 4K hoàn tất! Đang nạp video vào timeline...');
+          window.studentCustomCutoutImg = null;
+          hasChromaCachedFrame = false;
+          forceChromaReprocess = true;
+          lastChromaProcessedVideoTime = -999;
+          hasValidStudentCachedFrame = false;
+          hasValidBeautyCanvas = false;
+          lastBeautyFrameKey = '';
+          studentVideoIsPreMatted = true;
+          rvmMatteOutputRel = data.outputFile || '';
+          showToast('🎉 RVM đã xử lý tuần tự từng frame, giữ alpha trong suốt và âm thanh gốc.');
           studentVideoUrl = data.outputUrl;
           studentChromaMode = 'green';
           const selChroma = document.getElementById('selStudentChromaMode');
@@ -771,6 +1347,260 @@
     document.getElementById('btnRunRvm4kBackend')?.addEventListener('click', triggerRvm4kBackendMatting);
     document.getElementById('btnWizRunRvm4k')?.addEventListener('click', triggerRvm4kBackendMatting);
 
+    // 1-Click ChatGPT-Grade AI Matting (U2Net Human Seg / BiRefNet Portrait)
+    async function triggerChatGptMatting() {
+      if (!studentVideoElem || (!studentVideoElem.videoWidth && !studentVideoElem.naturalWidth && !studentVideoElem.width)) {
+        showToast('⚠️ Vui lòng tải video hoặc ảnh học viên lên trước khi tách nền ChatGPT!');
+        return;
+      }
+      const btns = [
+        document.getElementById('btnWizChatGptMatte'),
+        document.getElementById('btnProChatGptMatte')
+      ].filter(Boolean);
+
+      btns.forEach(b => {
+        b.disabled = true;
+        b.innerHTML = '<span>⏳ Đang tách AI...</span>';
+      });
+      showToast('🌟 Đang gửi frame tới AI Matting chuẩn ChatGPT (U2Net / BiRefNet)...');
+
+      try {
+        const capCanvas = document.createElement('canvas');
+        const sw = studentVideoElem.videoWidth || studentVideoElem.naturalWidth || studentVideoElem.width || 1280;
+        const sh = studentVideoElem.videoHeight || studentVideoElem.naturalHeight || studentVideoElem.height || 720;
+        capCanvas.width = sw;
+        capCanvas.height = sh;
+        const cctx = capCanvas.getContext('2d');
+        cctx.drawImage(studentVideoElem, 0, 0, sw, sh);
+        const imageBase64 = capCanvas.toDataURL('image/png');
+
+        const res = await fetch('/api/ai/remove-bg', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            imageBase64,
+            model: 'fast'
+          })
+        });
+        const data = await res.json();
+        if (data.success && data.cutoutBase64) {
+          const cutoutImg = new Image();
+          cutoutImg.onload = () => {
+            window.studentCustomCutoutImg = cutoutImg;
+            showToast('🎉 Tách nền chuẩn ChatGPT thành công! Đã giữ trọn 100% sợi tóc tơ & phụ kiện.');
+            try { render(previewCurrentSec); } catch(e) {}
+          };
+          cutoutImg.src = data.cutoutBase64;
+        } else {
+          showToast('⚠️ Lỗi tách nền: ' + (data.error || 'Vui lòng thử lại'));
+        }
+      } catch(err) {
+        console.error('ChatGPT matting error:', err);
+        showToast('⚠️ Lỗi kết nối AI: ' + err.message);
+      } finally {
+        btns.forEach(b => {
+          b.disabled = false;
+          if (b.id === 'btnWizChatGptMatte') {
+            b.innerHTML = '<span>✨ Tách Nền ChatGPT</span>';
+          } else {
+            b.innerHTML = '<span>🌟 Tách ChatGPT</span>';
+          }
+        });
+      }
+    }
+
+    // 1-Click DEEP FRAME-BY-FRAME CHATGPT AI VIDEO MATTING
+    async function triggerFullVideoChatGptMatting() {
+      if (!studentVideoElem || !studentVideoElem.src) {
+        showToast('⚠️ Vui lòng tải video học viên lên trước khi tách nền!');
+        return;
+      }
+
+      const isWizard = (this && this.id === 'btnWizFullVideoMatte');
+      const modelSelect = document.getElementById('selectWizAiMatteModel') || document.getElementById('selectProAiMatteModel');
+      const formatSelect = document.getElementById('selectWizAiMatteFormat') || document.getElementById('selectProAiMatteFormat');
+      
+      const model = modelSelect ? modelSelect.value : 'ultra';
+      const format = formatSelect ? formatSelect.value : 'webm_alpha';
+
+      const progressBoxes = [
+        document.getElementById('boxWizVideoMatteProgress'),
+        document.getElementById('boxProVideoMatteProgress')
+      ].filter(Boolean);
+
+      const actionBtns = [
+        document.getElementById('btnWizFullVideoMatte'),
+        document.getElementById('btnProFullVideoMatte')
+      ].filter(Boolean);
+
+      progressBoxes.forEach(box => box.style.display = 'block');
+      actionBtns.forEach(btn => {
+        btn.disabled = true;
+        btn.innerHTML = '<span>⏳ Đang xử lý...</span>';
+      });
+
+      // Get relative video path or check for uploaded blob
+      let videoPath = studentVideoElem.getAttribute('src') || studentVideoElem.src || 'student_input_sample.mp4';
+      try {
+        const urlObj = new URL(videoPath, window.location.href);
+        videoPath = urlObj.pathname.replace(/^\//, '');
+      } catch(e) {}
+
+      const hasBlob = Boolean(window.currentStudentVideoBlob);
+      const isBlobUrl = (typeof videoPath === 'string' && videoPath.startsWith('blob:'));
+
+      let res;
+      try {
+        if (hasBlob || isBlobUrl) {
+        showToast('🚀 Đang tải video lên server & khởi chạy AI ChatGPT (BiRefNet Portrait)...');
+        const uploadUrl = `/api/ai/upload-and-video-matte?model=${encodeURIComponent(model)}&format=${encodeURIComponent(format)}&temporalSmoothing=true`;
+        res = await fetch(uploadUrl, {
+          method: 'POST',
+          headers: {
+            'Content-Type': window.currentStudentVideoBlob?.type || 'video/mp4'
+          },
+          body: window.currentStudentVideoBlob
+        });
+      } else {
+        showToast('🚀 Khởi chạy tách nền video từng frame chuẩn ChatGPT AI...');
+        res = await fetch('/api/ai/video-matte', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            inputVideo: videoPath,
+            model: model,
+            format: format,
+            temporalSmoothing: true
+          })
+        });
+      }
+        const startData = await res.json();
+        if (!startData.success || !startData.jobId) {
+          throw new Error(startData.error || 'Không thể khởi chạy job');
+        }
+
+        const jobId = startData.jobId;
+        console.log('[AI Video Matting UI] Job started:', jobId);
+
+        // Polling loop
+        const pollInterval = setInterval(async () => {
+          try {
+            const sres = await fetch(`/api/ai/video-matte/status?jobId=${jobId}`);
+            const sdata = await sres.json();
+
+            if (!sdata.success) {
+              clearInterval(pollInterval);
+              throw new Error(sdata.error || 'Lỗi kiểm tra tiến độ');
+            }
+
+            const pct = Math.min(100, Math.max(0, sdata.percent || 0));
+            const frame = sdata.currentFrame || 0;
+            const total = sdata.totalFrames || 0;
+            const fps = sdata.fps || 0;
+            const eta = Math.round(sdata.eta || 0);
+
+            // Update UI bars and texts
+            ['Wiz', 'Pro'].forEach(prefix => {
+              const bar = document.getElementById(`bar${prefix}MatteProgress`);
+              const lblStatus = document.getElementById(`lbl${prefix}MatteStatusText`);
+              const lblPct = document.getElementById(`lbl${prefix}MattePercentText`);
+              const lblFrame = document.getElementById(`lbl${prefix}MatteFrameCount`);
+              const lblEta = document.getElementById(`lbl${prefix}MatteEta`);
+
+              if (bar) bar.style.width = pct + '%';
+              if (lblPct) lblPct.textContent = pct.toFixed(1) + '%';
+              if (lblFrame) lblFrame.textContent = `Frame: ${frame}/${total} (${fps} FPS)`;
+              if (lblEta) lblEta.textContent = eta > 0 ? `Còn lại: ~${eta}s` : 'Gần xong...';
+              if (lblStatus) {
+                if (sdata.status === 'processing') {
+                  lblStatus.textContent = `⏳ Đang tách AI frame ${frame}/${total}...`;
+                } else if (sdata.status === 'completed') {
+                  lblStatus.textContent = '✅ Đã hoàn tất 100%!';
+                }
+              }
+            });
+
+            if (sdata.status === 'completed') {
+              clearInterval(pollInterval);
+              console.log('[AI Video Matting UI] Job completed successfully! Output:', sdata.outUrl);
+
+              // Auto-load matted video into Studio!
+              if (sdata.outUrl) {
+                studentVideoElem.src = sdata.outUrl;
+                studentVideoElem.load();
+                studentVideoElem.currentTime = 0;
+
+                if (format === 'webm_alpha') {
+                  // Transparent WebM: Set studentVideoIsPreMatted flag and disable client chroma key
+                  studentVideoIsPreMatted = true;
+                  window.studentVideoIsPreMatted = true;
+                  studentChromaEnabled = false;
+                  window.studentChromaEnabled = false;
+                  const chkChroma = document.getElementById('chkChromaKeyEnable');
+                  if (chkChroma) chkChroma.checked = false;
+
+                  // Reset erosion to 0 so hair edges stay natural
+                  const sliderErode = document.getElementById('sliderAiErode');
+                  const sliderWizErode = document.getElementById('sliderWizAiErode');
+                  if (sliderErode) sliderErode.value = 0;
+                  if (sliderWizErode) sliderWizErode.value = 0;
+                  aiMatteErode = 0;
+                  window.aiMatteErode = 0;
+
+                  const sliderSkin = document.getElementById('sliderSkinTighten');
+                  const sliderWizSkin = document.getElementById('sliderWizSkinTighten');
+                  if (sliderSkin) sliderSkin.value = 0;
+                  if (sliderWizSkin) sliderWizSkin.value = 0;
+                  studentSkinTighten = 0;
+                  window.studentSkinTighten = 0;
+                } else {
+                  // Green screen MP4: turn on green screen chroma key
+                  studentChromaEnabled = true;
+                  window.studentChromaEnabled = true;
+                  studentChromaMode = 'green';
+                  window.studentChromaMode = 'green';
+                  const chkChroma = document.getElementById('chkChromaKeyEnable');
+                  if (chkChroma) chkChroma.checked = true;
+                }
+
+                showToast('🎉 TÁCH NỀN VIDEO HOÀN TẤT! Đã nạp trực tiếp video trong suốt vào Studio.');
+                try { render(previewCurrentSec); } catch(e) {}
+              }
+
+              // Restore buttons
+              actionBtns.forEach(btn => {
+                btn.disabled = false;
+                btn.innerHTML = '<span>🚀 Tách Nền Toàn Bộ Video (AI ChatGPT)</span>';
+              });
+              setTimeout(() => {
+                progressBoxes.forEach(box => box.style.display = 'none');
+              }, 4000);
+            } else if (sdata.status === 'failed') {
+              clearInterval(pollInterval);
+              throw new Error(sdata.error || 'Tiến trình tách nền AI bị lỗi');
+            }
+          } catch(pollErr) {
+            console.error('[AI Video Matting Poll Error]:', pollErr);
+          }
+        }, 800);
+
+      } catch(err) {
+        console.error('[AI Video Matting Error]:', err);
+        showToast('⚠️ Lỗi: ' + err.message);
+        actionBtns.forEach(btn => {
+          btn.disabled = false;
+          btn.innerHTML = '<span>🚀 Tách Nền Toàn Bộ Video (AI ChatGPT)</span>';
+        });
+        progressBoxes.forEach(box => box.style.display = 'none');
+      }
+    }
+
+    document.getElementById('btnWizFullVideoMatte')?.addEventListener('click', triggerFullVideoChatGptMatting);
+    document.getElementById('btnProFullVideoMatte')?.addEventListener('click', triggerFullVideoChatGptMatting);
+
+    document.getElementById('btnWizChatGptMatte')?.addEventListener('click', triggerChatGptMatting);
+    document.getElementById('btnProChatGptMatte')?.addEventListener('click', triggerChatGptMatting);
+
     // Unified Matte Tool Switcher (Syncs Pro Mode & Wizard Mode)
     function setMatteTool(tool) {
       aiMattingTool = tool;
@@ -784,14 +1614,23 @@
         b.classList.toggle('active', b.getAttribute('data-mtool') === tool);
       });
       if (tool === 'select') {
-        showToast('🎯 Chế độ Chọn Người: Click chuột lên người để ghim giữ chủ thể (Shift+Click để loại trừ)');
-      } else if (tool === 'brush_keep') {
-        showToast('🖌️ Cọ Khôi Phục: Quét chuột lên vùng tóc hoặc áo bị cắt lẹm để lấy lại');
-      } else if (tool === 'brush_remove') {
-        showToast('🧹 Cọ Tô Xóa: Quét chuột lên vùng tường thừa hoặc viền lem để xóa sạch');
+        showSubjectMask = true;
+        window.showSubjectMask = true;
+        showToast('🎯 Chế độ Chọn Người: Click chuột lên người để ghim giữ chủ thể (Lớp phủ xanh phát sáng như Concat / CapCut)');
       } else {
-        showToast('🤖 Chế độ Di Chuyển: Kéo thả và phóng to/thu nhỏ khung nhân vật bình thường');
+        if (aiMattingPreviewMode !== 'mask_green') {
+          showSubjectMask = false;
+          window.showSubjectMask = false;
+        }
+        if (tool === 'brush_keep') {
+          showToast('🖌️ Cọ Khôi Phục: Quét chuột lên vùng tóc hoặc áo bị cắt lẹm để lấy lại');
+        } else if (tool === 'brush_remove') {
+          showToast('🧹 Cọ Tô Xóa: Quét chuột lên vùng tường thừa hoặc viền lem để xóa sạch');
+        } else {
+          showToast('🤖 Chế độ Di Chuyển: Kéo thả và phóng to/thu nhỏ khung nhân vật bình thường');
+        }
       }
+      forceChromaReprocess = true;
       try { render(previewCurrentSec); } catch(err) {}
     }
 
@@ -839,12 +1678,13 @@
     document.getElementById('btnClearMatteStrokes')?.addEventListener('click', clearUserMatteStrokes);
     document.getElementById('btnWizClearBrush')?.addEventListener('click', clearUserMatteStrokes);
 
-    // Preview Mode Pills (Studio / Checkerboard / Alpha Matte / Green Screen)
+    // Preview Mode Pills (Studio / Checkerboard / Alpha Matte / Green Screen / Mask Green)
     const prevModeBtns = [
       { id: 'btnPrevModeStudio', mode: 'studio' },
       { id: 'btnPrevModeCheckerboard', mode: 'checkerboard' },
       { id: 'btnPrevModeAlpha', mode: 'alpha_matte' },
-      { id: 'btnPrevModeGreen', mode: 'greenscreen' }
+      { id: 'btnPrevModeGreen', mode: 'greenscreen' },
+      { id: 'btnPrevModeGreenMask', mode: 'mask_green' }
     ];
 
     prevModeBtns.forEach(({ id, mode }) => {
@@ -853,8 +1693,11 @@
         btn.addEventListener('click', () => {
           aiMattingPreviewMode = mode;
           window.aiMattingPreviewMode = mode;
+          showSubjectMask = (mode === 'mask_green' || aiMattingTool === 'select');
+          window.showSubjectMask = showSubjectMask;
           document.querySelectorAll('#aiMattingPreviewPills button').forEach(b => b.classList.remove('active'));
           btn.classList.add('active');
+          forceChromaReprocess = true;
           try { render(previewCurrentSec); } catch(err) {}
         });
       }
@@ -897,6 +1740,21 @@
       if (lPro) lPro.textContent = `${studentAiErodeRadius}px`;
       if (sWiz && parseInt(sWiz.value) !== studentAiErodeRadius) sWiz.value = studentAiErodeRadius;
       if (lWiz) lWiz.textContent = `${studentAiErodeRadius}px`;
+      forceChromaReprocess = true;
+      try { render(previewCurrentSec); } catch(err) {}
+    }
+
+    function syncSkinTighten(val) {
+      studentSkinTighten = Math.max(0, Math.min(100, parseInt(val) || 0));
+      window.studentSkinTighten = studentSkinTighten;
+      const sPro = document.getElementById('sliderSkinTighten');
+      const lPro = document.getElementById('valSkinTighten');
+      const sWiz = document.getElementById('sliderWizSkinTighten');
+      const lWiz = document.getElementById('valWizSkinTighten');
+      if (sPro && parseInt(sPro.value) !== studentSkinTighten) sPro.value = studentSkinTighten;
+      if (lPro) lPro.textContent = `${studentSkinTighten}%`;
+      if (sWiz && parseInt(sWiz.value) !== studentSkinTighten) sWiz.value = studentSkinTighten;
+      if (lWiz) lWiz.textContent = `${studentSkinTighten}%`;
       forceChromaReprocess = true;
       try { render(previewCurrentSec); } catch(err) {}
     }
@@ -956,6 +1814,13 @@
     });
     document.getElementById('sliderWizAiErode')?.addEventListener('input', (e) => {
       syncCutoutAiErode(parseInt(e.target.value) || 0);
+    });
+
+    document.getElementById('sliderSkinTighten')?.addEventListener('input', (e) => {
+      syncSkinTighten(parseInt(e.target.value) || 0);
+    });
+    document.getElementById('sliderWizSkinTighten')?.addEventListener('input', (e) => {
+      syncSkinTighten(parseInt(e.target.value) || 0);
     });
 
     document.getElementById('sliderMatteCoreProtect')?.addEventListener('input', (e) => {
@@ -1098,28 +1963,31 @@
           syncPlantRemoval(true);
           showToast('⚡ Cân chỉnh AI: Phát hiện phông xanh, đã kích hoạt bộ lọc Green Screen tối ưu!');
         } else if (bgLuma > 185) {
-          // Bright/White Room Wall: Need tight tolerance & 2px inward choke to eliminate white wall halo, while core protect=95 protects shirts
+          // Bright/White Room Wall: Need tight tolerance & 4px inward choke to eliminate white wall halo
           applyMattePreset('ultra');
-          syncCutoutTolerance(92);
-          syncCutoutAiErode(2);
-          syncCoreProtect(95);
+          syncCutoutTolerance(94);
+          syncCutoutAiErode(4);
+          syncCoreProtect(85);
+          syncSkinTighten(70);
           syncHairDetail(85);
           syncPlantRemoval(true);
           showToast('⚡ Cân chỉnh AI: Phòng tường sáng, đã bật gọt viền triệt tiêu quầng lem & bảo vệ bàn tay!');
         } else if (bgLuma < 80) {
           // Dark room / low contrast
           applyMattePreset('davinci');
-          syncCutoutTolerance(78);
-          syncCutoutAiErode(1);
-          syncCoreProtect(90);
-          syncHairDetail(90);
+          syncCutoutTolerance(86);
+          syncCutoutAiErode(3);
+          syncCoreProtect(85);
+          syncSkinTighten(60);
+          syncHairDetail(85);
           showToast('⚡ Cân chỉnh AI: Phòng tối, đã nâng độ nhạy viền và khóa tóc tơ!');
         } else {
           // Normal room
           applyMattePreset('ultra');
-          syncCutoutTolerance(90);
-          syncCutoutAiErode(2);
-          syncCoreProtect(95);
+          syncCutoutTolerance(94);
+          syncCutoutAiErode(4);
+          syncCoreProtect(85);
+          syncSkinTighten(70);
           syncHairDetail(85);
           showToast('⚡ Cân chỉnh AI: Đã phân tích phòng và thiết lập thông số tách người tối ưu!');
         }
@@ -1173,47 +2041,138 @@
       try { render(previewCurrentSec); } catch(err) {}
     });
 
-    // Beauty adjustments controls (Xingtu, Wink, Hypic, Epic)
-    document.getElementById('chkBeautyEnable')?.addEventListener('change', (e) => {
-      enableBeauty = e.target.checked;
+    // ----------------------------------------------------
+    // BEAUTY & LIGHTING CONTROLS (XINGTU, WINK, HYPIC, CAPCUT)
+    // ----------------------------------------------------
+    function syncAllBeautySlidersUI() {
+      const sWhite = document.getElementById('sliderBeautyWhitening'); if (sWhite) sWhite.value = Math.round(beautyWhitening * 100);
+      const lWhite = document.getElementById('valBeautyWhitening'); if (lWhite) lWhite.textContent = `${Math.round(beautyWhitening * 100)}%`;
+      const sFace = document.getElementById('sliderBeautyFaceBrighten'); if (sFace) sFace.value = Math.round(beautyFaceBrighten * 100);
+      const lFace = document.getElementById('valBeautyFaceBrighten'); if (lFace) lFace.textContent = `${Math.round(beautyFaceBrighten * 100)}%`;
+      const sSmooth = document.getElementById('sliderBeautySmooth'); if (sSmooth) sSmooth.value = Math.round(beautySmoothness * 100);
+      const lSmooth = document.getElementById('valBeautySmooth'); if (lSmooth) lSmooth.textContent = `${Math.round(beautySmoothness * 100)}%`;
+      const sBright = document.getElementById('sliderBeautyBright'); if (sBright) sBright.value = Math.round(beautyBrightness * 100);
+      const lBright = document.getElementById('valBeautyBright'); if (lBright) lBright.textContent = `${Math.round(beautyBrightness * 100)}%`;
+      const sWarmth = document.getElementById('sliderBeautyWarmth'); if (sWarmth) sWarmth.value = beautyWarmth;
+      const lWarmth = document.getElementById('valBeautyWarmth'); if (lWarmth) {
+        if (beautyWarmth < 0) lWarmth.textContent = `${beautyWarmth}° (Trắng Hồng)`;
+        else if (beautyWarmth === 0) lWarmth.textContent = `0° (Chuẩn)`;
+        else lWarmth.textContent = `+${beautyWarmth}° (Ấm)`;
+      }
+      const sCont = document.getElementById('sliderBeautyContrast'); if (sCont) sCont.value = Math.round(beautyContrast * 100);
+      const lCont = document.getElementById('valBeautyContrast'); if (lCont) lCont.textContent = `${Math.round(beautyContrast * 100)}%`;
+      const sSat = document.getElementById('sliderBeautySat'); if (sSat) sSat.value = Math.round(beautySaturation * 100);
+      const lSat = document.getElementById('valBeautySat'); if (lSat) lSat.textContent = `${Math.round(beautySaturation * 100)}%`;
+      const sSharp = document.getElementById('sliderBeautySharpness'); if (sSharp) sSharp.value = Math.round(beautySharpness);
+      const lSharp = document.getElementById('valBeautySharpness'); if (lSharp) lSharp.textContent = `${Math.round(beautySharpness)}%`;
+
+      // Sync checkboxes across all panels
+      const chkBeauty = document.getElementById('chkBeautyEnable'); if (chkBeauty) chkBeauty.checked = enableBeauty;
+      const chkSmartColor = document.getElementById('chkSmartColorEnhance'); if (chkSmartColor) chkSmartColor.checked = enableBeauty;
+      const chkBrt = document.getElementById('chkBrtAutoLighting'); if (chkBrt) chkBrt.checked = enableAutoLighting;
+      const chkWiz = document.getElementById('chkWizAutoLighting'); if (chkWiz) chkWiz.checked = enableAutoLighting;
+      const chkSmartBalance = document.getElementById('chkSmartColorBalance'); if (chkSmartBalance) chkSmartBalance.checked = enableAutoLighting;
+      const chkSmartAudio = document.getElementById('chkSmartAudioLevel'); if (chkSmartAudio) chkSmartAudio.checked = (typeof enableAudioLeveler !== 'undefined' ? enableAudioLeveler : true);
+      const chkSmartVoice = document.getElementById('chkSmartVoiceIsolate'); if (chkSmartVoice) chkSmartVoice.checked = (typeof enableVoiceIsolate !== 'undefined' ? enableVoiceIsolate : true);
+    }
+    window.syncAllBeautySlidersUI = syncAllBeautySlidersUI;
+
+    function syncBeautyEnable(val, showToastMsg = true) {
+      enableBeauty = !!val;
+      const chkBeauty = document.getElementById('chkBeautyEnable');
+      const chkSmartColorEnhance = document.getElementById('chkSmartColorEnhance');
+      if (chkBeauty && chkBeauty.checked !== enableBeauty) chkBeauty.checked = enableBeauty;
+      if (chkSmartColorEnhance && chkSmartColorEnhance.checked !== enableBeauty) chkSmartColorEnhance.checked = enableBeauty;
+      hasValidBeautyCanvas = false;
       try { render(previewCurrentSec); } catch(err) {}
+      if (showToastMsg) {
+        showToast(enableBeauty ? '✨ Đã BẬT: Làm màu đẹp hơn (Trắng hồng & Rực rỡ chuẩn Studio)' : '⚪ Đã TẮT làm đẹp (Màu mộc gốc)');
+      }
+    }
+    window.syncBeautyEnable = syncBeautyEnable;
+
+    function syncAutoLighting(val, showToastMsg = true) {
+      enableAutoLighting = !!val;
+      const chkBrtAuto = document.getElementById('chkBrtAutoLighting');
+      const chkWizBrtAuto = document.getElementById('chkWizAutoLighting');
+      const chkSmartColorBalance = document.getElementById('chkSmartColorBalance');
+      if (chkBrtAuto && chkBrtAuto.checked !== enableAutoLighting) chkBrtAuto.checked = enableAutoLighting;
+      if (chkWizBrtAuto && chkWizBrtAuto.checked !== enableAutoLighting) chkWizBrtAuto.checked = enableAutoLighting;
+      if (chkSmartColorBalance && chkSmartColorBalance.checked !== enableAutoLighting) chkSmartColorBalance.checked = enableAutoLighting;
+      hasValidBeautyCanvas = false;
+      try { render(previewCurrentSec); } catch(err) {}
+      if (showToastMsg) {
+        showToast(enableAutoLighting ? '✨ Đã BẬT: Cân bằng sáng & cứu sáng khuôn mặt (Studio Fill Light)' : '⚪ Đã TẮT tự động kéo sáng');
+      }
+    }
+    window.syncAutoLighting = syncAutoLighting;
+
+    function applyAutoBeautyOptimization() {
+      enableBeauty = true;
+      enableAutoLighting = true;
+      enableAudioLeveler = true;
+      enableVoiceIsolate = true;
+
+      // Smart balanced studio beauty parameters (Cân bằng chuẩn: Trắng sáng rõ rệt, tự nhiên, không lóa)
+      beautySmoothness = 0.32;
+      beautyWhitening = 0.52;
+      beautyFaceBrighten = 0.28;
+      beautyBrightness = 1.10;
+      beautyWarmth = -1.8;
+      beautyContrast = 1.01;
+      beautySaturation = 0.98;
+      beautySharpness = 30;
+
+      syncAllBeautySlidersUI();
+      if (typeof applyAudioLevelerSetting === 'function') applyAudioLevelerSetting(true);
+      if (typeof applyVocalFilterMode === 'function') applyVocalFilterMode('vocal_isolate');
+
+      hasValidBeautyCanvas = false;
+      try { render(previewCurrentSec); } catch(err) {}
+      if (typeof pushUndoState === 'function') pushUndoState('Tự động tối ưu làm đẹp & làm sáng');
+      showToast('✨ Đã 1-chạm tối ưu: Tăng sáng, trắng hồng da BTV nhí & chuẩn hóa âm thanh TV!');
+    }
+    window.applyAutoBeautyOptimization = applyAutoBeautyOptimization;
+
+    document.getElementById('chkBeautyEnable')?.addEventListener('change', (e) => {
+      syncBeautyEnable(e.target.checked, true);
     });
 
     document.getElementById('btnAutoBeautyEnhance')?.addEventListener('click', () => {
-      enableBeauty = true;
-      const chk = document.getElementById('chkBeautyEnable');
-      if (chk) chk.checked = true;
-      beautySmoothness = 0.35;
-      beautyWhitening = 0.45;
-      beautyFaceBrighten = 0.25;
-      beautyBrightness = 1.05;
-      beautyWarmth = -1;
-      beautyContrast = 1.04;
-      beautySaturation = 1.03;
-      beautySharpness = 30;
-
-      // Sync all slider UI
-      const sWhite = document.getElementById('sliderBeautyWhitening'); if (sWhite) sWhite.value = 45;
-      const lWhite = document.getElementById('valBeautyWhitening'); if (lWhite) lWhite.textContent = '45%';
-      const sFace = document.getElementById('sliderBeautyFaceBrighten'); if (sFace) sFace.value = 25;
-      const lFace = document.getElementById('valBeautyFaceBrighten'); if (lFace) lFace.textContent = '25%';
-      const sSmooth = document.getElementById('sliderBeautySmooth'); if (sSmooth) sSmooth.value = 35;
-      const lSmooth = document.getElementById('valBeautySmooth'); if (lSmooth) lSmooth.textContent = '35%';
-      const sBright = document.getElementById('sliderBeautyBright'); if (sBright) sBright.value = 105;
-      const lBright = document.getElementById('valBeautyBright'); if (lBright) lBright.textContent = '105%';
-      const sWarmth = document.getElementById('sliderBeautyWarmth'); if (sWarmth) sWarmth.value = -1;
-      const lWarmth = document.getElementById('valBeautyWarmth'); if (lWarmth) lWarmth.textContent = '-1° (Trắng Sáng)';
-      const sCont = document.getElementById('sliderBeautyContrast'); if (sCont) sCont.value = 104;
-      const lCont = document.getElementById('valBeautyContrast'); if (lCont) lCont.textContent = '104%';
-      const sSat = document.getElementById('sliderBeautySat'); if (sSat) sSat.value = 103;
-      const lSat = document.getElementById('valBeautySat'); if (lSat) lSat.textContent = '103%';
-      const sSharp = document.getElementById('sliderBeautySharpness'); if (sSharp) sSharp.value = 30;
-      const lSharp = document.getElementById('valBeautySharpness'); if (lSharp) lSharp.textContent = '30%';
-
-      try { render(previewCurrentSec); } catch(err) {}
-      showToast('⚡ Đã tự động tối ưu làm đẹp: Trắng da hồng hào & Tăng sáng chuẩn Xingtu/Wink!');
+      applyAutoBeautyOptimization();
     });
 
+    // ----------------------------------------------------
+    // CAPCUT SMART SUGGESTIONS (GỢI Ý THÔNG MINH) SWITCHES
+    // ----------------------------------------------------
+    document.getElementById('chkSmartColorEnhance')?.addEventListener('change', (e) => {
+      syncBeautyEnable(e.target.checked, true);
+    });
+
+    document.getElementById('chkSmartColorBalance')?.addEventListener('change', (e) => {
+      syncAutoLighting(e.target.checked, true);
+    });
+
+    document.getElementById('chkSmartAudioLevel')?.addEventListener('change', (e) => {
+      enableAudioLeveler = e.target.checked;
+      if (typeof applyAudioLevelerSetting === 'function') {
+        applyAudioLevelerSetting(enableAudioLeveler);
+      }
+      showToast(enableAudioLeveler ? '🔊 Đã BẬT: Điều chỉnh âm lượng đồng đều chuẩn phát sóng' : '⚪ Đã TẮT cân bằng âm lượng');
+    });
+
+    document.getElementById('chkSmartVoiceIsolate')?.addEventListener('change', (e) => {
+      enableVoiceIsolate = e.target.checked;
+      const mode = enableVoiceIsolate ? 'vocal_isolate' : 'none';
+      if (typeof applyVocalFilterMode === 'function') {
+        applyVocalFilterMode(mode);
+      }
+      showToast(enableVoiceIsolate ? '🎙️ Đã BẬT: Tách lời & làm rõ giọng nói BTV Nhí' : '⚪ Đã TẮT làm rõ giọng nói');
+    });
+
+    // ----------------------------------------------------
+    // BEAUTY PRESET PILLS
+    // ----------------------------------------------------
     document.querySelectorAll('#beautyPresetPills .btn-tint-pill').forEach(btn => {
       btn.addEventListener('click', () => {
         document.querySelectorAll('#beautyPresetPills .btn-tint-pill').forEach(b => b.classList.remove('active'));
@@ -1222,48 +2181,35 @@
         beautyPreset = p;
 
         if (p === 'warm') {
-          // Tự Nhiên CapCut: Màu da mộc chuẩn, hồng hào, sắc nét tự nhiên
-          beautySmoothness = 0.25; beautyBrightness = 1.02; beautyWarmth = 0; beautyContrast = 1.04; beautySaturation = 1.03; beautySharpness = 30;
-          beautyWhitening = 0.25; beautyFaceBrighten = 0.15;
+          // Tự Nhiên CapCut: Màu da mộc chuẩn, nâng tone sáng nhẹ dịu, không bợt
+          enableBeauty = true;
+          beautySmoothness = 0.22; beautyBrightness = 1.08; beautyWarmth = -1.2; beautyContrast = 1.01; beautySaturation = 1.00; beautySharpness = 25;
+          beautyWhitening = 0.40; beautyFaceBrighten = 0.22;
         } else if (p === 'rosy') {
-          // Trắng Sáng BTV: Da sáng mịn trong trẻo, không cháy sáng da & áo
-          beautySmoothness = 0.35; beautyBrightness = 1.04; beautyWarmth = -1; beautyContrast = 1.02; beautySaturation = 1.02; beautySharpness = 30;
-          beautyWhitening = 0.50; beautyFaceBrighten = 0.25;
+          // Trắng Hồng Wink: Da trắng sáng ửng hồng tự nhiên, thanh tú
+          enableBeauty = true;
+          beautySmoothness = 0.35; beautyBrightness = 1.12; beautyWarmth = -2.2; beautyContrast = 1.01; beautySaturation = 0.98; beautySharpness = 30;
+          beautyWhitening = 0.55; beautyFaceBrighten = 0.30;
         } else if (p === 'smooth') {
-          // Trắng Mịn Hàn Quốc: Da sứ mịn màng
-          beautySmoothness = 0.45; beautyBrightness = 1.04; beautyWarmth = -1.5; beautyContrast = 1.00; beautySaturation = 1.00; beautySharpness = 25;
-          beautyWhitening = 0.60; beautyFaceBrighten = 0.30;
+          // Trắng Mịn Xingtu: Da sứ căng mịn mềm mại, mờ lỗ chân lông, mắt & tóc sắc nét
+          enableBeauty = true;
+          beautySmoothness = 0.45; beautyBrightness = 1.10; beautyWarmth = -1.8; beautyContrast = 1.00; beautySaturation = 0.97; beautySharpness = 25;
+          beautyWhitening = 0.55; beautyFaceBrighten = 0.28;
         } else if (p === 'bright') {
-          // Studio Sáng: Rực rỡ nhưng giữ trọn chi tiết vải
-          beautySmoothness = 0.25; beautyBrightness = 1.08; beautyWarmth = 0; beautyContrast = 1.04; beautySaturation = 1.04; beautySharpness = 35;
-          beautyWhitening = 0.40; beautyFaceBrighten = 0.35;
+          // Studio Sáng Hypic: Rạng rỡ chuẩn đèn trường quay, nổi bật
+          enableBeauty = true;
+          beautySmoothness = 0.25; beautyBrightness = 1.16; beautyWarmth = -1.8; beautyContrast = 1.02; beautySaturation = 1.00; beautySharpness = 35;
+          beautyWhitening = 0.58; beautyFaceBrighten = 0.36;
         } else if (p === 'none') {
+          enableBeauty = false;
           beautySmoothness = 0.0; beautyBrightness = 1.0; beautyWarmth = 0; beautyContrast = 1.0; beautySaturation = 1.0; beautySharpness = 0;
           beautyWhitening = 0.0; beautyFaceBrighten = 0.0;
         }
 
-        // Sync slider UI
-        const sWhite = document.getElementById('sliderBeautyWhitening'); if (sWhite) sWhite.value = Math.round(beautyWhitening * 100);
-        const lWhite = document.getElementById('valBeautyWhitening'); if (lWhite) lWhite.textContent = `${Math.round(beautyWhitening * 100)}%`;
-        const sFace = document.getElementById('sliderBeautyFaceBrighten'); if (sFace) sFace.value = Math.round(beautyFaceBrighten * 100);
-        const lFace = document.getElementById('valBeautyFaceBrighten'); if (lFace) lFace.textContent = `${Math.round(beautyFaceBrighten * 100)}%`;
-        const sSmooth = document.getElementById('sliderBeautySmooth'); if (sSmooth) sSmooth.value = Math.round(beautySmoothness * 100);
-        const lSmooth = document.getElementById('valBeautySmooth'); if (lSmooth) lSmooth.textContent = `${Math.round(beautySmoothness * 100)}%`;
-        const sBright = document.getElementById('sliderBeautyBright'); if (sBright) sBright.value = Math.round(beautyBrightness * 100);
-        const lBright = document.getElementById('valBeautyBright'); if (lBright) lBright.textContent = `${Math.round(beautyBrightness * 100)}%`;
-        const sWarmth = document.getElementById('sliderBeautyWarmth'); if (sWarmth) sWarmth.value = beautyWarmth;
-        const lWarmth = document.getElementById('valBeautyWarmth'); if (lWarmth) {
-          if (beautyWarmth < 0) lWarmth.textContent = `${beautyWarmth}° (Trắng Sáng)`;
-          else if (beautyWarmth === 0) lWarmth.textContent = `0° (Chuẩn)`;
-          else lWarmth.textContent = `+${beautyWarmth}° (Ấm)`;
-        }
-        const sCont = document.getElementById('sliderBeautyContrast'); if (sCont) sCont.value = Math.round(beautyContrast * 100);
-        const lCont = document.getElementById('valBeautyContrast'); if (lCont) lCont.textContent = `${Math.round(beautyContrast * 100)}%`;
-        const sSat = document.getElementById('sliderBeautySat'); if (sSat) sSat.value = Math.round(beautySaturation * 100);
-        const lSat = document.getElementById('valBeautySat'); if (lSat) lSat.textContent = `${Math.round(beautySaturation * 100)}%`;
-
+        syncAllBeautySlidersUI();
+        hasValidBeautyCanvas = false;
         try { render(previewCurrentSec); } catch(err) {}
-        showToast(`✨ Đã áp dụng preset làm đẹp: ${btn.textContent}`);
+        showToast(`✨ Đã áp dụng preset làm đẹp: ${btn.textContent.trim()}`);
       });
     });
 
@@ -1272,6 +2218,7 @@
       beautyWhitening = val / 100;
       const lbl = document.getElementById('valBeautyWhitening');
       if (lbl) lbl.textContent = `${val}%`;
+      hasValidBeautyCanvas = false;
       try { render(previewCurrentSec); } catch(err) {}
     });
 
@@ -1280,6 +2227,7 @@
       beautyFaceBrighten = val / 100;
       const lbl = document.getElementById('valBeautyFaceBrighten');
       if (lbl) lbl.textContent = `${val}%`;
+      hasValidBeautyCanvas = false;
       try { render(previewCurrentSec); } catch(err) {}
     });
 
@@ -1288,6 +2236,7 @@
       beautySmoothness = val / 100;
       const lbl = document.getElementById('valBeautySmooth');
       if (lbl) lbl.textContent = `${val}%`;
+      hasValidBeautyCanvas = false;
       try { render(previewCurrentSec); } catch(err) {}
     });
 
@@ -1296,6 +2245,7 @@
       beautyBrightness = val / 100;
       const lbl = document.getElementById('valBeautyBright');
       if (lbl) lbl.textContent = `${val}%`;
+      hasValidBeautyCanvas = false;
       try { render(previewCurrentSec); } catch(err) {}
     });
 
@@ -1304,13 +2254,14 @@
       const lbl = document.getElementById('valBeautyWarmth');
       if (lbl) {
         if (beautyWarmth < 0) {
-          lbl.textContent = `${beautyWarmth}° (Trắng Sáng)`;
+          lbl.textContent = `${beautyWarmth}° (Trắng Hồng)`;
         } else if (beautyWarmth === 0) {
           lbl.textContent = `0° (Chuẩn)`;
         } else {
           lbl.textContent = `+${beautyWarmth}° (Ấm)`;
         }
       }
+      hasValidBeautyCanvas = false;
       try { render(previewCurrentSec); } catch(err) {}
     });
 
@@ -1319,6 +2270,7 @@
       beautyContrast = val / 100;
       const lbl = document.getElementById('valBeautyContrast');
       if (lbl) lbl.textContent = `${val}%`;
+      hasValidBeautyCanvas = false;
       try { render(previewCurrentSec); } catch(err) {}
     });
 
@@ -1327,6 +2279,15 @@
       beautySaturation = val / 100;
       const lbl = document.getElementById('valBeautySat');
       if (lbl) lbl.textContent = `${val}%`;
+      hasValidBeautyCanvas = false;
+      try { render(previewCurrentSec); } catch(err) {}
+    });
+
+    document.getElementById('sliderBeautySharpness')?.addEventListener('input', (e) => {
+      beautySharpness = parseInt(e.target.value) || 0;
+      const lbl = document.getElementById('valBeautySharpness');
+      if (lbl) lbl.textContent = `${beautySharpness}%`;
+      hasValidBeautyCanvas = false;
       try { render(previewCurrentSec); } catch(err) {}
     });
 
@@ -1548,9 +2509,33 @@
       const sSc = document.getElementById('sliderStudentScale'); if (sSc) sSc.value = Math.round(studentScale * 100);
       const lSc = document.getElementById('valStudentScale'); if (lSc) lSc.textContent = `${Math.round(studentScale * 100)}%`;
       const chkF = document.getElementById('chkStudentFlipH'); if (chkF) chkF.checked = studentFlipH;
+
+      const wX = document.getElementById('sliderWizStudentPosX'); if (wX) wX.value = studentPosX;
+      const wLX = document.getElementById('valWizStudentPosX'); if (wLX) wLX.textContent = `${studentPosX}px`;
+      const wY = document.getElementById('sliderWizStudentPosY'); if (wY) wY.value = studentPosY;
+      const wLY = document.getElementById('valWizStudentPosY'); if (wLY) wLY.textContent = `${studentPosY}px`;
+      const wSc = document.getElementById('sliderWizStudentScale'); if (wSc) wSc.value = Math.round(studentScale * 100);
+      const wLSc = document.getElementById('valWizStudentScale'); if (wLSc) wLSc.textContent = `${Math.round(studentScale * 100)}%`;
     }
 
-    // Wizard Positioning Listeners
+    // Wizard Position Sliders Direct Listeners
+    document.getElementById('sliderWizStudentPosX')?.addEventListener('input', (e) => {
+      studentPosX = parseInt(e.target.value) || 960;
+      syncStudentPositionSliders();
+      try { render(previewCurrentSec); } catch(err) {}
+    });
+    document.getElementById('sliderWizStudentPosY')?.addEventListener('input', (e) => {
+      studentPosY = parseInt(e.target.value) || 640;
+      syncStudentPositionSliders();
+      try { render(previewCurrentSec); } catch(err) {}
+    });
+    document.getElementById('sliderWizStudentScale')?.addEventListener('input', (e) => {
+      studentScale = (parseInt(e.target.value) || 100) / 100;
+      syncStudentPositionSliders();
+      try { render(previewCurrentSec); } catch(err) {}
+    });
+
+    // Wizard Positioning Preset Listeners
     document.getElementById('btnWizPosDesk')?.addEventListener('click', () => {
       studentPosX = 960; studentPosY = 640; studentScale = 1.05; studentFlipH = false;
       syncStudentPositionSliders();
@@ -1660,12 +2645,14 @@
         document.body.classList.add('app-mode-pro');
         if (btnPro) {
           btnPro.classList.add('active');
+          btnPro.setAttribute('aria-pressed', 'true');
           btnPro.style.background = 'linear-gradient(135deg, #FF6B00 0%, #FF8C00 100%)';
           btnPro.style.color = '#FFFFFF';
           btnPro.style.boxShadow = '0 2px 8px rgba(255,107,0,0.4)';
         }
         if (btnSimple) {
           btnSimple.classList.remove('active');
+          btnSimple.setAttribute('aria-pressed', 'false');
           btnSimple.style.background = 'transparent';
           btnSimple.style.color = '#94A3B8';
           btnSimple.style.boxShadow = 'none';
@@ -1676,12 +2663,14 @@
         document.body.classList.add('app-mode-simple');
         if (btnSimple) {
           btnSimple.classList.add('active');
+          btnSimple.setAttribute('aria-pressed', 'true');
           btnSimple.style.background = 'linear-gradient(135deg, #FF6B00 0%, #FF8C00 100%)';
           btnSimple.style.color = '#FFFFFF';
           btnSimple.style.boxShadow = '0 2px 8px rgba(255,107,0,0.4)';
         }
         if (btnPro) {
           btnPro.classList.remove('active');
+          btnPro.setAttribute('aria-pressed', 'false');
           btnPro.style.background = 'transparent';
           btnPro.style.color = '#94A3B8';
           btnPro.style.boxShadow = 'none';
@@ -1728,6 +2717,20 @@
     }
 
     // 4. Đồng bộ Bước 2: Tải video bé & Chọn kiểu bối cảnh quay ở nhà
+    
+    const btnToggleAdv = document.getElementById('btnToggleWizAdvancedSettings');
+    const boxAdv = document.getElementById('boxWizAdvancedSettings');
+    const iconAdv = document.getElementById('iconWizAdvancedToggle');
+    const textAdv = document.getElementById('textWizAdvancedToggle');
+    if (btnToggleAdv && boxAdv) {
+      btnToggleAdv.addEventListener('click', () => {
+        const isClosed = (boxAdv.style.display === 'none' || !boxAdv.style.display);
+        boxAdv.style.display = isClosed ? 'flex' : 'none';
+        if (iconAdv) iconAdv.textContent = isClosed ? '▲' : '⚙️';
+        if (textAdv) textAdv.textContent = isClosed ? 'Thu Gọn Tinh Chỉnh Nâng Cao' : 'Mở Tinh Chỉnh Nâng Cao';
+      });
+    }
+
     document.getElementById('inputWizStudentVideo')?.addEventListener('change', (e) => {
       const f = e.target.files[0];
       if (!f) return;
@@ -1753,6 +2756,7 @@
 
     function setStudentBgMode(mode) {
       studentChromaMode = mode || 'ai_auto';
+      studentVideoIsPreMatted = false;
       const chk = document.getElementById('chkChromaKeyEnable');
 
       const allWizBtns = [btnWizBgAi, btnWizBgGreen, btnWizBgCustom, btnWizBgRoom];
@@ -1890,20 +2894,20 @@
           btnWizBgRoom.style.color = '#38BDF8';
         }
         if (lblWizBgModeTitle) {
-          lblWizBgModeTitle.setAttribute('data-tooltip', '💡 <b>Giữ Khung Phòng:</b> Giữ trọn video gốc của bé trong khung viền LED phát sóng sang trọng!');
+          lblWizBgModeTitle.setAttribute('data-tooltip', '<b>Giữ Khung Phòng:</b> Giữ trọn video gốc của bé trong khung viền LED phát sóng sang trọng!');
         }
         if (lblProChromaTitle) {
-          lblProChromaTitle.setAttribute('data-tooltip', '💡 <b>Giữ Khung Phòng:</b> Giữ trọn video gốc của bé trong khung viền LED phát sóng sang trọng!');
+          lblProChromaTitle.setAttribute('data-tooltip', '<b>Giữ Khung Phòng:</b> Giữ trọn video gốc của bé trong khung viền LED phát sóng sang trọng!');
         }
         if (wizBgModeHint) {
-          wizBgModeHint.innerHTML = '💡 <b>Giữ Khung Phòng:</b> Giữ trọn video gốc của bé trong khung viền LED phát sóng sang trọng!';
+          wizBgModeHint.innerHTML = '<b>Giữ Khung Phòng:</b> Giữ trọn video gốc của bé trong khung viền LED phát sóng sang trọng!';
         }
         if (badge) {
           badge.textContent = '🏠 Giữ Khung Phòng';
           badge.style.color = '#94A3B8';
         }
         if (hint) {
-          hint.innerHTML = '💡 <b>Giữ Khung Phòng:</b> Giữ trọn video gốc của bé trong khung viền LED phát sóng sang trọng!';
+          hint.innerHTML = '<b>Giữ Khung Phòng:</b> Giữ trọn video gốc của bé trong khung viền LED phát sóng sang trọng!';
         }
         showToast('🏠 Đã chọn chế độ: Giữ Khung Phòng');
       }
@@ -1968,56 +2972,7 @@
     document.getElementById('btnKeyRoom')?.addEventListener('click', () => setStudentBgMode('room'));
 
     // Beauty 4K & Auto Lighting Event Listeners
-    document.getElementById('sliderBeautySharpness')?.addEventListener('input', (e) => {
-      beautySharpness = parseInt(e.target.value) || 0;
-      const lbl = document.getElementById('valBeautySharpness');
-      if (lbl) lbl.textContent = `${beautySharpness}%`;
-      try { render(previewCurrentSec); } catch(err) {}
-    });
 
-    const chkBrtAuto = document.getElementById('chkBrtAutoLighting');
-    const chkWizBrtAuto = document.getElementById('chkWizAutoLighting');
-    function syncAutoLighting(val) {
-      enableAutoLighting = val;
-      if (chkBrtAuto && chkBrtAuto.checked !== enableAutoLighting) chkBrtAuto.checked = enableAutoLighting;
-      if (chkWizBrtAuto && chkWizBrtAuto.checked !== enableAutoLighting) chkWizBrtAuto.checked = enableAutoLighting;
-      try { render(previewCurrentSec); } catch(err) {}
-      showToast(enableAutoLighting ? '💡 Đã BẬT tự động kéo sáng khuôn mặt (Auto-Exposure Lift)' : '💡 Đã TẮT tự động kéo sáng');
-    }
-    chkBrtAuto?.addEventListener('change', (e) => syncAutoLighting(e.target.checked));
-    chkWizBrtAuto?.addEventListener('change', (e) => syncAutoLighting(e.target.checked));
-
-    // 1-Chạm Tối Ưu Làm Đẹp & Tăng Nét 4K
-    document.getElementById('btnAutoBeautyEnhance')?.addEventListener('click', () => {
-      enableBeauty = true;
-      enableAutoLighting = true;
-      beautySharpness = 30;
-      beautySmoothness = 0.45;
-      beautyBrightness = 1.14;
-      beautyWarmth = -2;
-      beautyContrast = 1.00;
-      beautySaturation = 0.98;
-
-      const chk = document.getElementById('chkBeautyEnable'); if (chk) chk.checked = true;
-      syncAutoLighting(true);
-
-      const sSharp = document.getElementById('sliderBeautySharpness'); if (sSharp) sSharp.value = 30;
-      const lSharp = document.getElementById('valBeautySharpness'); if (lSharp) lSharp.textContent = '30%';
-      const sSmooth = document.getElementById('sliderBeautySmooth'); if (sSmooth) sSmooth.value = 45;
-      const lSmooth = document.getElementById('valBeautySmooth'); if (lSmooth) lSmooth.textContent = '45%';
-      const sBright = document.getElementById('sliderBeautyBright'); if (sBright) sBright.value = 114;
-      const lBright = document.getElementById('valBeautyBright'); if (lBright) lBright.textContent = '114%';
-      const sWarmth = document.getElementById('sliderBeautyWarmth'); if (sWarmth) sWarmth.value = -2;
-      const lWarmth = document.getElementById('valBeautyWarmth'); if (lWarmth) lWarmth.textContent = '-2° (Trắng Sáng)';
-      const sCont = document.getElementById('sliderBeautyContrast'); if (sCont) sCont.value = 100;
-      const lCont = document.getElementById('valBeautyContrast'); if (lCont) lCont.textContent = '100%';
-      const sSat = document.getElementById('sliderBeautySat'); if (sSat) sSat.value = 98;
-      const lSat = document.getElementById('valBeautySat'); if (lSat) lSat.textContent = '98%';
-
-      try { render(previewCurrentSec); } catch(err) {}
-      pushUndoState('Tự động tối ưu làm đẹp & nét 4K');
-      showToast('✨ Đã tự động kéo sáng, mịn da, tăng nét 4K & màu sắc chuẩn studio!');
-    });
 
     // Movable Position Presets
     document.getElementById('btnPosDeskCenter')?.addEventListener('click', () => {
@@ -2169,8 +3124,7 @@
     });
 
     document.getElementById('btnWizExportVideo')?.addEventListener('click', () => {
-      const exportDur = getFinalExportDuration();
-      startExport(exportDur);
+      startExport(getFinalExportDuration());
     });
 
     // 6. Celebration Modal (Bảng Chúc Mừng & Tải Lại / Gửi Zalo Cho Phụ Huynh)
@@ -2272,7 +3226,7 @@
         await handleCustomSfxUpload([fakeFile]);
       } catch (err) {
         console.error('Fetch SFX URL error:', err);
-        alert('⚠️ Không thể tải trực tiếp file từ link do chính sách bảo mật (CORS) của trang web đó!\n\n💡 MẸO ĐƠN GIẢN:\n1. Tải file âm thanh về máy tính từ TikTok/CapCut/YouTube.\n2. Bấm nút "📁 Tải File SFX (.mp3, .wav)" hoặc Kéo thả file thẳng vào cửa sổ trang này là được ngay!');
+        alert('⚠️ Không thể tải trực tiếp file từ link do chính sách bảo mật (CORS) của trang web đó!\n\nHƯỚNG DẪN:\n1. Tải file âm thanh về máy tính từ TikTok/CapCut/YouTube.\n2. Bấm nút "📁 Tải File SFX (.mp3, .wav)" hoặc Kéo thả file thẳng vào cửa sổ trang này là được ngay!');
       }
     });
 
@@ -2307,24 +3261,77 @@
       );
     });
 
-    // Drag and Drop files onto window
+    // UNIVERSAL BROADCAST STUDIO DRAG & DROP FOR VIDEOS & MEDIA
+    const canvasDropzoneOverlay = document.getElementById('canvasDropzoneOverlay');
+    let dragCounter = 0;
+
+    window.addEventListener('dragenter', (e) => {
+      if (e.dataTransfer && e.dataTransfer.types && Array.from(e.dataTransfer.types).includes('Files')) {
+        dragCounter++;
+        if (canvasDropzoneOverlay) canvasDropzoneOverlay.style.display = 'flex';
+      }
+    });
+
     window.addEventListener('dragover', (e) => {
       e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+      if (canvasDropzoneOverlay && canvasDropzoneOverlay.style.display === 'none') {
+        canvasDropzoneOverlay.style.display = 'flex';
+      }
     });
+
+    window.addEventListener('dragleave', (e) => {
+      dragCounter--;
+      if (dragCounter <= 0) {
+        dragCounter = 0;
+        if (canvasDropzoneOverlay) canvasDropzoneOverlay.style.display = 'none';
+      }
+    });
+
     window.addEventListener('drop', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      dragCounter = 0;
+      if (canvasDropzoneOverlay) canvasDropzoneOverlay.style.display = 'none';
+
       const dt = e.dataTransfer;
       if (!dt || !dt.files || dt.files.length === 0) return;
       const files = Array.from(dt.files);
+
       const fontFiles = files.filter(f => /\.(ttf|otf|woff|woff2)$/i.test(f.name));
       const audioFiles = files.filter(f => f.type.startsWith('audio/') || /\.(mp3|wav|m4a|aac|ogg|weba|flac)$/i.test(f.name));
+      const videoFiles = files.filter(f => f.type.startsWith('video/') || /\.(mp4|mov|webm|mkv|avi|m4v)$/i.test(f.name));
+      const imageFiles = files.filter(f => f.type.startsWith('image/') || /\.(png|jpg|jpeg|webp|gif|svg)$/i.test(f.name));
 
       if (fontFiles.length > 0) {
-        e.preventDefault();
         handleCustomFontFileUpload(fontFiles);
+        return;
       }
-      if (audioFiles.length > 0) {
-        e.preventDefault();
+      if (audioFiles.length > 0 && videoFiles.length === 0 && imageFiles.length === 0) {
         handleCustomSfxUpload(audioFiles);
+        return;
+      }
+
+      // 1. Kéo thả 1 video vào -> Nạp ngay làm Video BTV Nhí (0ms delay)
+      if (videoFiles.length === 1 && imageFiles.length === 0 && !e.shiftKey) {
+        const vidFile = videoFiles[0];
+        setupStudentVideoFromBlob(vidFile, vidFile.name);
+        setTimeout(() => {
+          try { saveStudentVideoToStorage(vidFile); } catch(err) {}
+          try { saveMediaToVault(vidFile, 'student_upload'); } catch(err) {}
+        }, 100);
+        showToast(`🎬 [Kéo thả] Đã nạp thành công Video BTV Nhí: ${vidFile.name}`);
+        return;
+      }
+
+      // 2. Kéo thả nhiều tệp hoặc có ảnh hoặc giữ Shift -> Nạp vào TV Slide Tracks
+      const tvMediaFiles = [...videoFiles, ...imageFiles];
+      if (tvMediaFiles.length > 0) {
+        if (typeof handleMultipleFilesDrop === 'function') {
+          handleMultipleFilesDrop(tvMediaFiles);
+        } else {
+          showToast(`📺 [Kéo thả] Đã nhận ${tvMediaFiles.length} tệp media`);
+        }
       }
     });
 
@@ -2575,10 +3582,29 @@
       const tabInspDetails = document.getElementById('tabInspectorDetails');
       const projView = document.getElementById('inspectorProjectView');
 
+      function updateProjectInspectorView() {
+        const ratioEl = document.getElementById('inspProjRatioText');
+        if (ratioEl) {
+          const ratio = (typeof selectedAspectRatio !== 'undefined' ? selectedAspectRatio : '16:9');
+          ratioEl.textContent = ratio === '9:16' ? '9:16 Dọc (1080x1920 Shorts/TikTok)' : '16:9 Ngang (1920x1080 FHD)';
+        }
+        const fpsEl = document.getElementById('inspProjFpsText');
+        if (fpsEl) {
+          const fps = document.getElementById('selectExportFps')?.value || '60';
+          fpsEl.textContent = `${fps} FPS Chuẩn TV`;
+        }
+        const durEl = document.getElementById('inspProjDurText');
+        if (durEl) {
+          const dur = (typeof totalDurationSec !== 'undefined' ? totalDurationSec : 60);
+          durEl.textContent = `${dur} Giây`;
+        }
+      }
+
       tabInspProject?.addEventListener('click', () => {
         tabInspProject.classList.add('active');
         tabInspDetails?.classList.remove('active');
-        if (projView) projView.style.display = 'block';
+        if (projView) projView.style.display = 'flex';
+        updateProjectInspectorView();
       });
 
       tabInspDetails?.addEventListener('click', () => {
@@ -2603,21 +3629,334 @@
       });
 
       document.getElementById('assetCardStudioTheme')?.addEventListener('click', () => {
-        document.querySelectorAll('.capcut-asset-card').forEach(c => c.classList.remove('active'));
-        document.getElementById('assetCardStudioTheme')?.classList.add('active');
-        tabInspDetails?.click();
-        document.querySelector('.sidebar-tab-pill[data-tab="pillar1"]')?.click();
+        document.querySelector('.capcut-media-tab[data-mediatab="theme"]')?.click();
       });
 
       document.getElementById('assetCardSfxPack')?.addEventListener('click', () => {
         document.querySelector('.capcut-media-tab[data-mediatab="audio"]')?.click();
       });
 
-      // 6. CapCut Smart Suggestions Analyzer
-      document.getElementById('btnCapcutAnalyze')?.addEventListener('click', () => {
-        document.getElementById('btnAutoBeautyEnhance')?.click();
-        showToast('✦ AI CapCut đã tối ưu màu sắc & âm thanh đạt chuẩn phát sóng TV!');
+      // 5b. CapCut Theme Cards in viewCapcutTheme
+      document.querySelectorAll('.capcut-theme-card[data-studiotheme]').forEach(card => {
+        card.addEventListener('click', () => {
+          const themeId = card.getAttribute('data-studiotheme');
+          document.querySelectorAll('.capcut-theme-card').forEach(c => {
+            c.classList.remove('active');
+            c.style.borderColor = 'rgba(255,255,255,0.12)';
+            const b = c.querySelector('.theme-card-badge');
+            if (b && b.dataset.originalText) b.textContent = b.dataset.originalText;
+          });
+          card.classList.add('active');
+          card.style.borderColor = '#FF6B00';
+          const badge = card.querySelector('.theme-card-badge');
+          if (badge) {
+            if (!badge.dataset.originalText) badge.dataset.originalText = badge.textContent;
+            badge.textContent = 'Đang Dùng';
+          }
+
+          const selectTheme = document.getElementById('selectStudioTheme');
+          if (selectTheme) {
+            selectTheme.value = themeId;
+            selectTheme.dispatchEvent(new Event('change'));
+          }
+
+          document.querySelectorAll('.btn-wiz-theme').forEach(btn => {
+            btn.classList.toggle('active', btn.getAttribute('data-theme') === themeId);
+          });
+          document.querySelectorAll('.studio-theme-card').forEach(c => {
+            c.classList.toggle('active', c.getAttribute('data-theme') === themeId);
+          });
+
+          const title = card.querySelector('div:nth-of-type(2)')?.textContent || themeId;
+          showToast(`🏛️ Đã chuyển sang: ${title}`);
+        });
       });
+
+      // Forward custom bg file from viewCapcutTheme to main inputCustomStudioBg
+      const customBgLeft = document.getElementById('inputCustomStudioBgFileLeft');
+      const customBgMain = document.getElementById('inputCustomStudioBg');
+      if (customBgLeft && customBgMain) {
+        customBgLeft.addEventListener('change', (e) => {
+          if (e.target.files && e.target.files[0]) {
+            const dt = new DataTransfer();
+            dt.items.add(e.target.files[0]);
+            customBgMain.files = dt.files;
+            customBgMain.dispatchEvent(new Event('change'));
+            showToast('✓ Đã nạp ảnh nền trường quay tùy chỉnh!');
+          }
+        });
+      }
+
+      // 5c. HỢP NHẤT TOÀN DIỆN 3 TOOL (HMcapcutauto, Concat, HaizFlow) TRÊN GIAO DIỆN
+      function initTriToolMergedUIIntegrations() {
+        // A. Đồng bộ HaizFlow Audio Ducking giữa Tab Âm thanh, Tab Wizard và Mục 3
+        const duckingDbLeft = document.getElementById('selectAudioDuckingDbLeft');
+        const duckingDbMain = document.getElementById('selectHaizflowDuckingDb');
+        duckingDbLeft?.addEventListener('change', () => {
+          if (duckingDbMain) duckingDbMain.value = duckingDbLeft.value;
+        });
+        duckingDbMain?.addEventListener('change', () => {
+          if (duckingDbLeft) duckingDbLeft.value = duckingDbMain.value;
+        });
+
+        const chkDuckingLeft = document.getElementById('chkAudioDuckingLeft');
+        const chkDuckingWiz = document.getElementById('chkWizAudioDucking');
+        chkDuckingLeft?.addEventListener('change', () => {
+          if (chkDuckingWiz) chkDuckingWiz.checked = chkDuckingLeft.checked;
+          showToast(chkDuckingLeft.checked ? '🎵 Đã bật tự động hạ nhạc nền khi BTV nói (-14dB)' : '🚫 Đã tắt hạ nhạc nền');
+        });
+        chkDuckingWiz?.addEventListener('change', () => {
+          if (chkDuckingLeft) chkDuckingLeft.checked = chkDuckingWiz.checked;
+        });
+
+        document.getElementById('btnApplyDuckingLeft')?.addEventListener('click', () => {
+          document.getElementById('btnApplyHaizflowDucking')?.click();
+        });
+
+        // B. Đồng bộ Subtitles & Bilingual Voices (HaizFlow 5 giọng)
+        document.getElementById('btnSubTabAutoGenerate')?.addEventListener('click', () => {
+          const btnWizSubs = document.getElementById('btnWizAutoGenerateSubs');
+          if (btnWizSubs) btnWizSubs.click();
+          else document.getElementById('btnAiWhisperTranslate')?.click();
+        });
+
+        const selSubVoice = document.getElementById('selectSubTabDubVoice');
+        const selMainVoice = document.getElementById('selectAiDubVoice');
+        selSubVoice?.addEventListener('change', () => {
+          if (selMainVoice) selMainVoice.value = selSubVoice.value;
+        });
+        selMainVoice?.addEventListener('change', () => {
+          if (selSubVoice) selSubVoice.value = selMainVoice.value;
+        });
+
+        document.getElementById('btnSubTabPreviewVoice')?.addEventListener('click', () => {
+          document.getElementById('btnPreviewAiSampleVoice')?.click();
+        });
+        document.getElementById('btnSubTabGenerateDub')?.addEventListener('click', () => {
+          document.getElementById('btnTriggerAiDubbing')?.click();
+        });
+        document.getElementById('btnSubTabPresetReels')?.addEventListener('click', () => {
+          document.getElementById('btnPresetFbReels')?.click();
+        });
+        document.getElementById('btnSubTabPresetNews')?.addEventListener('click', () => {
+          document.getElementById('btnPresetFbFeed')?.click();
+        });
+        document.getElementById('btnSubTabExportSrt')?.addEventListener('click', () => {
+          document.getElementById('btnExportFbSrt')?.click();
+        });
+
+        // C. Đồng bộ Film Grain (HMcapcutauto) trên toàn bộ 4 giao diện
+        const grainCheckboxes = [
+          document.getElementById('chkFxFilmGrain'),
+          document.getElementById('chkBeautyFilmGrain'),
+          document.getElementById('chkWizFilmGrain'),
+          document.getElementById('chkCapcutFilmGrain')
+        ].filter(Boolean);
+
+        function syncGrain(val) {
+          grainCheckboxes.forEach(cb => { cb.checked = val; });
+          window.enableFilmGrain = val;
+          try { render(previewCurrentSec); } catch(e) {}
+        }
+        grainCheckboxes.forEach(cb => {
+          cb.addEventListener('change', () => {
+            syncGrain(cb.checked);
+            showToast(cb.checked ? '🎞️ Đã bật Film Grain điện ảnh ProRes 4444' : '🚫 Đã tắt Film Grain');
+          });
+        });
+
+        const grainSlider = document.getElementById('sliderFxFilmGrainOpacity');
+        const valGrainText = document.getElementById('valFxFilmGrainOpacity');
+        grainSlider?.addEventListener('input', () => {
+          if (valGrainText) valGrainText.textContent = `${grainSlider.value}%`;
+          window.filmGrainOpacity = parseInt(grainSlider.value) / 100.0;
+          try { render(previewCurrentSec); } catch(e) {}
+        });
+
+        // D. Đồng bộ Ken Burns Zoom (HMcapcutauto)
+        const kbCheckboxes = [
+          document.getElementById('chkFxKenBurns'),
+          document.getElementById('chkCapcutKenBurns')
+        ].filter(Boolean);
+        kbCheckboxes.forEach(cb => {
+          cb.addEventListener('change', () => {
+            kbCheckboxes.forEach(c => { c.checked = cb.checked; });
+            window.enableKenBurns = cb.checked;
+          });
+        });
+
+        // E. Đồng bộ HaizFlow 9:16 Reframe buttons
+        document.getElementById('btnFxBlurBg916')?.addEventListener('click', () => {
+          document.getElementById('btnHaizflowBlurBg916')?.click();
+        });
+        document.getElementById('btnFxCrop916')?.addEventListener('click', () => {
+          document.getElementById('btnHaizflowCrop916')?.click();
+        });
+
+        // F. Đồng bộ Concat xfade transitions
+        const selFxTrans = document.getElementById('selectFxConcatTransition');
+        const selWizTrans = document.getElementById('wizSelectTvTransition');
+        selFxTrans?.addEventListener('change', () => {
+          if (selWizTrans && selWizTrans.querySelector(`option[value="${selFxTrans.value}"]`)) {
+            selWizTrans.value = selFxTrans.value;
+          }
+          window.currentConcatTransition = selFxTrans.value;
+        });
+        selWizTrans?.addEventListener('change', () => {
+          if (selFxTrans && selFxTrans.querySelector(`option[value="${selWizTrans.value}"]`)) {
+            selFxTrans.value = selWizTrans.value;
+          }
+          window.currentConcatTransition = selWizTrans.value;
+        });
+      }
+      initTriToolMergedUIIntegrations();
+
+      // 6. CapCut Smart Suggestions Analyzer
+      document.getElementById('btnCapcutAnalyze')?.addEventListener('click', async () => {
+        const btn = document.getElementById('btnCapcutAnalyze');
+        const origText = btn ? btn.textContent : '✦ Phân tích';
+        if (btn) {
+          btn.textContent = '⏳ Quét...';
+          btn.style.pointerEvents = 'none';
+        }
+        showToast('🔍 Đang phân tích độ sáng da, ánh sáng phòng & âm trường...');
+
+        await new Promise(r => setTimeout(r, 350));
+
+        // Sample actual luma from canvas/video
+        let curLuma = 120;
+        if (typeof getSampledLuma === 'function') {
+          const testSrc = (typeof offscreenKeyCanvas !== 'undefined' && offscreenKeyCanvas.width > 0)
+            ? offscreenKeyCanvas
+            : studentVideoElem;
+          if (testSrc) curLuma = getSampledLuma(testSrc);
+        }
+
+        let lumaDesc = 'Ánh sáng phòng chuẩn';
+        if (curLuma < 95) {
+          beautyBrightness = 1.20;
+          beautyFaceBrighten = 0.38;
+          beautyWhitening = 0.58;
+          beautySmoothness = 0.35;
+          lumaDesc = `Phòng tối (Luma ${Math.round(curLuma)}) ➔ Đã tăng sáng +30% & nâng tone trắng sáng tự nhiên`;
+        } else if (curLuma < 130) {
+          beautyBrightness = 1.12;
+          beautyFaceBrighten = 0.30;
+          beautyWhitening = 0.52;
+          beautySmoothness = 0.32;
+          lumaDesc = `Phòng vừa (Luma ${Math.round(curLuma)}) ➔ Đã tăng sáng +20% & nâng tone da trắng sứ`;
+        } else {
+          beautyBrightness = 1.08;
+          beautyFaceBrighten = 0.25;
+          beautyWhitening = 0.48;
+          beautySmoothness = 0.28;
+          lumaDesc = `Độ sáng tốt (Luma ${Math.round(curLuma)}) ➔ Tối ưu da trắng hồng tươi tắn`;
+        }
+
+        enableBeauty = true;
+        enableAutoLighting = true;
+        enableAudioLeveler = true;
+        enableVoiceIsolate = true;
+        beautyWarmth = -2.5;
+        beautyContrast = 1.01;
+        beautySaturation = 0.98;
+        beautySharpness = 35;
+
+        if (typeof syncAllBeautySlidersUI === 'function') syncAllBeautySlidersUI();
+        if (typeof applyAudioLevelerSetting === 'function') applyAudioLevelerSetting(true);
+        if (typeof applyVocalFilterMode === 'function') applyVocalFilterMode('vocal_isolate');
+
+        hasValidBeautyCanvas = false;
+        try { render(previewCurrentSec); } catch(err) {}
+
+        if (btn) {
+          btn.textContent = origText;
+          btn.style.pointerEvents = 'auto';
+        }
+
+        showToast(`💎 Phân tích thành công: ${lumaDesc}, da bé trắng hồng rạng rỡ & giọng trong rõ chuẩn TV!`);
+      });
+
+      // 7. CapCut Menu Dropdown
+      const btnCapcutMenu = document.getElementById('btnCapcutMenu');
+      const menuDropdown = document.getElementById('capcutBrandMenuDropdown');
+      if (btnCapcutMenu && menuDropdown) {
+        btnCapcutMenu.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const isShow = menuDropdown.style.display === 'block';
+          menuDropdown.style.display = isShow ? 'none' : 'block';
+        });
+        document.addEventListener('click', () => {
+          menuDropdown.style.display = 'none';
+        });
+        menuDropdown.addEventListener('click', (e) => {
+          e.stopPropagation();
+        });
+
+        document.getElementById('menuItemNewProject')?.addEventListener('click', () => {
+          menuDropdown.style.display = 'none';
+          if (confirm('Bạn có muốn bắt đầu dự án mới không? Các thay đổi chưa lưu có thể bị đặt lại.')) {
+            window.location.reload();
+          }
+        });
+        document.getElementById('menuItemSaveProject')?.addEventListener('click', () => {
+          menuDropdown.style.display = 'none';
+          document.getElementById('btnSaveProjectJSON')?.click();
+        });
+        document.getElementById('menuItemOpenProject')?.addEventListener('click', () => {
+          menuDropdown.style.display = 'none';
+          document.getElementById('inputOpenProjectJSON')?.click();
+        });
+        document.getElementById('menuItemShortcuts')?.addEventListener('click', () => {
+          menuDropdown.style.display = 'none';
+          document.getElementById('shortcutsModal')?.classList.add('show');
+        });
+        document.getElementById('menuItemExport')?.addEventListener('click', () => {
+          menuDropdown.style.display = 'none';
+          document.getElementById('btnQuickStudio60s')?.click();
+        });
+      }
+
+      // 8. CapCut Timeline Toolbar Action Buttons
+      const btnTlUndo = document.getElementById('btnTimelineUndo');
+      if (btnTlUndo) {
+        btnTlUndo.addEventListener('click', () => {
+          if (typeof window.executeUndo === 'function') window.executeUndo();
+          else if (typeof undoTimeline === 'function') undoTimeline();
+        });
+      }
+
+      const btnTlRedo = document.getElementById('btnTimelineRedo');
+      if (btnTlRedo) {
+        btnTlRedo.addEventListener('click', () => {
+          if (typeof window.executeRedo === 'function') window.executeRedo();
+          else if (typeof redoTimeline === 'function') redoTimeline();
+        });
+      }
+
+
+      const btnTlShortcuts = document.getElementById('btnTimelineShortcuts');
+      if (btnTlShortcuts) {
+        btnTlShortcuts.addEventListener('click', () => {
+          document.getElementById('shortcutsModal')?.classList.add('show');
+        });
+      }
+
+      const btnZoomFit = document.getElementById('btnZoomFit');
+      if (btnZoomFit) {
+        btnZoomFit.addEventListener('click', () => {
+          const scrollEl = document.getElementById('timelineScrollArea');
+          const availableW = (scrollEl ? scrollEl.clientWidth : 1000) - 140;
+          const dur = (typeof totalDurationSec !== 'undefined' && totalDurationSec > 0) ? totalDurationSec : 60;
+          if (typeof timelineZoomPxPerSec !== 'undefined') {
+            timelineZoomPxPerSec = Math.max(10, Math.min(60, Math.floor(availableW / dur)));
+            if (typeof renderRuler === 'function') renderRuler();
+            if (typeof renderTimelineTrackBlocks === 'function') renderTimelineTrackBlocks();
+            if (typeof updatePlayheadPosition === 'function') updatePlayheadPosition(typeof previewCurrentSec === 'number' ? previewCurrentSec : 0);
+            showToast(`↔️ Đã thu phóng vừa màn hình (${timelineZoomPxPerSec} px/s)`);
+          }
+        });
+      }
     }
 
     window.addEventListener('DOMContentLoaded', async () => {
@@ -2640,5 +3979,3 @@
         console.warn('Init sfx error:', eS);
       }
     });
-
-

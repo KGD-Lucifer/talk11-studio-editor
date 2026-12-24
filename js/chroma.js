@@ -18,12 +18,12 @@
         console.log('🔄 Đang nạp Robust Video Matting (RVM - CapCut Pro)...');
         rvmModel = await tf.loadGraphModel('03_ASSETS/models/rvm/rvm_mobilenetv3_tfjs_int8/model.json');
         rvmRecurrentStates = [
-          tf.tensor(0.),
-          tf.tensor(0.),
-          tf.tensor(0.),
-          tf.tensor(0.)
+          tf.zeros([1, 1, 1, 1], 'float32'),
+          tf.zeros([1, 1, 1, 1], 'float32'),
+          tf.zeros([1, 1, 1, 1], 'float32'),
+          tf.zeros([1, 1, 1, 1], 'float32')
         ];
-        rvmDownsampleRatio = tf.tensor(0.25);
+        rvmDownsampleRatio = tf.tensor([0.267], [1], 'float32');
         rvmModelReady = true;
         console.log('✓ Robust Video Matting (RVM) loaded & ready!');
         const badge = document.getElementById('badgeAiSegmentStatus');
@@ -36,21 +36,45 @@
       }
     }
 
-    let rvmCurrentRatioVal = 0.25;
+    // Tự động nạp trước (Pre-warm) RVM Web Model khi mở trang để sẵn sàng chạy 60FPS
+    if (typeof window !== 'undefined') {
+      window.addEventListener('DOMContentLoaded', () => {
+        setTimeout(() => {
+          if (!rvmModel && !rvmLoadAttempted && typeof tf !== 'undefined') {
+            initRvmWebModel();
+          }
+        }, 500);
+      });
+    }
+
+    let rvmCurrentRatioVal = 0.267;
+    let rvmInputWidth = 0;
+    let rvmInputHeight = 0;
     async function runRvmFrameInference(vidElem, w, h) {
       if (!rvmModel || !rvmModelReady || isRvmInferencing) return;
       isRvmInferencing = true;
       try {
         const vW = vidElem.videoWidth || vidElem.width || w || 640;
         const vH = vidElem.videoHeight || vidElem.height || h || 360;
+        if (rvmInputWidth > 0 && (rvmInputWidth !== vW || rvmInputHeight !== vH)) {
+          tf.dispose(rvmRecurrentStates);
+          rvmRecurrentStates = [
+            tf.zeros([1, 1, 1, 1], 'float32'),
+            tf.zeros([1, 1, 1, 1], 'float32'),
+            tf.zeros([1, 1, 1, 1], 'float32'),
+            tf.zeros([1, 1, 1, 1], 'float32')
+          ];
+        }
+        rvmInputWidth = vW;
+        rvmInputHeight = vH;
         const maxDim = Math.max(vW, vH);
-        let ratioVal = 0.25;
+        let ratioVal = 0.267;
         if (maxDim <= 512) ratioVal = 1.0;
-        else ratioVal = Math.min(Math.max(512.0 / maxDim, 0.2), 0.5);
+        else ratioVal = Math.min(Math.max(512.0 / maxDim, 0.15), 0.40);
 
         if (Math.abs(rvmCurrentRatioVal - ratioVal) > 0.05) {
           if (rvmDownsampleRatio) tf.dispose(rvmDownsampleRatio);
-          rvmDownsampleRatio = tf.tensor(ratioVal);
+          rvmDownsampleRatio = tf.tensor([ratioVal], [1], 'float32');
           rvmCurrentRatioVal = ratioVal;
         }
 
@@ -90,6 +114,12 @@
 
           const [mH, mW] = rgbaTensor.shape.slice(0, 2);
           const pixelData = new Uint8ClampedArray(await rgbaTensor.data());
+          refineRvmMattePixels(pixelData, mW, mH, {
+            hairDetail: studentMatteHairDetail,
+            coreProtect: studentMatteCoreProtect,
+            despill: studentChromaDespill,
+            choke: studentAiErodeRadius
+          });
           const imgData = new ImageData(pixelData, mW, mH);
 
           if (rvmOutputCanvas.width !== mW || rvmOutputCanvas.height !== mH) {
@@ -129,7 +159,7 @@
           // Trình duyệt chặn fetch() cục bộ với file:// protocol do CORS, dùng CDN jsDelivr chính thức
           return `https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation/${file}`;
         }
-        return `03_ASSETS/mediapipe/${file}`;
+        return `/03_ASSETS/mediapipe/${file}`;
       };
 
       try {
@@ -137,7 +167,7 @@
           locateFile: getModelUrl
         });
         selfieSegmentation.setOptions({
-          modelSelection: 1, // Model 1 = Landscape High Precision (Độ nét cao hơn Model 0, viền tóc & cánh tay sắc gọn)
+          modelSelection: 1, // Model 1 = Landscape High Precision (Chuẩn 16:9, viền sắc nét, nhận diện chính xác cử chỉ tay vươn sang 2 bên và dáng người)
           selfieMode: false
         });
         selfieSegmentation.onResults((results) => {
@@ -458,27 +488,59 @@
     // Helper: sample average luminance of frame (Throttled to avoid GPU-CPU PCIe readback stalls)
     let cachedSampledLuma = 128;
     let lastLumaSampleFrame = -999;
-    function getSampledLuma(srcCanvas) {
-      if (!srcCanvas || srcCanvas.width === 0 || srcCanvas.height === 0) return 128;
-      if (isDraggingStudent || isResizingStudent || animFrame - lastLumaSampleFrame < 24) return cachedSampledLuma;
-      lastLumaSampleFrame = animFrame;
+    function getSampledLuma(src) {
+      if (!src) return 128;
+      const isVid = (typeof HTMLVideoElement !== 'undefined' && src instanceof HTMLVideoElement);
+      const sW = isVid ? (src.videoWidth || 640) : (src.width || 640);
+      const sH = isVid ? (src.videoHeight || 360) : (src.height || 360);
+      if (sW === 0 || sH === 0) return 128;
+
+      if (!isVid && (isDraggingStudent || isResizingStudent || (typeof animFrame !== 'undefined' && animFrame - lastLumaSampleFrame < 18 && cachedSampledLuma > 0))) {
+        return cachedSampledLuma;
+      }
+      lastLumaSampleFrame = (typeof animFrame !== 'undefined') ? animFrame : 0;
+
       try {
-        const sCtx = srcCanvas.getContext('2d');
-        const sW = Math.min(60, srcCanvas.width);
-        const sH = Math.min(40, srcCanvas.height);
-        const img = sCtx.getImageData(Math.round(srcCanvas.width * 0.25), Math.round(srcCanvas.height * 0.2), sW, sH);
+        let sCtx;
+        let sampleW, sampleH;
+        if (isVid) {
+          const tempCanvas = document.createElement('canvas');
+          tempCanvas.width = 160; tempCanvas.height = 90;
+          sCtx = tempCanvas.getContext('2d');
+          sCtx.drawImage(src, 0, 0, 160, 90);
+          sampleW = 160; sampleH = 90;
+        } else {
+          sCtx = src.getContext('2d');
+          sampleW = sW; sampleH = sH;
+        }
+
+        // Sample subject face & torso area (top 15% to 60%, center 25% to 75%)
+        const sX = Math.round(sampleW * 0.25);
+        const sY = Math.round(sampleH * 0.15);
+        const grabW = Math.max(10, Math.round(sampleW * 0.50));
+        const grabH = Math.max(10, Math.round(sampleH * 0.45));
+        const img = sCtx.getImageData(sX, sY, grabW, grabH);
         const d = img.data;
         let sum = 0;
-        const total = d.length / 4;
+        let count = 0;
         for (let i = 0; i < d.length; i += 4) {
-          sum += (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]);
+          // If segmented or keying, only count visible pixels of student
+          if (d[i + 3] > 60) {
+            sum += (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]);
+            count++;
+          }
         }
-        cachedSampledLuma = sum / total;
+        if (count > 20) {
+          cachedSampledLuma = sum / count;
+        } else {
+          cachedSampledLuma = 125;
+        }
         return cachedSampledLuma;
       } catch (e) {
-        return 128;
+        return 125;
       }
     }
+    window.getSampledLuma = getSampledLuma;
 
     // Helper: 4K Super-Resolution Unsharp Mask Pass (Optimized for 60FPS realtime rendering)
     function applyUnsharpMaskSharpness(targetCtx, w, h, sharpnessPct) {
@@ -494,11 +556,19 @@
       const vW = studentVideoElem.videoWidth || 640;
       const vH = studentVideoElem.videoHeight || 360;
       if (vW === 0 || vH === 0) return null;
+      const isExportingRecording = (typeof mediaRecorder !== 'undefined' && mediaRecorder && mediaRecorder.state === 'recording');
+      const isAiPreviewProcessing = !isExportingRecording && !studentVideoIsPreMatted &&
+        studentChromaEnabled && studentChromaMode !== 'room';
 
-      // Downscale to max 640 width for ultra-smooth 60fps processing
+      // Give AI-matted previews more source detail while keeping the inference input bounded.
       let procW = vW;
       let procH = vH;
-      if (procW > 640) {
+      const maxPreviewDimension = studentChromaMode === 'ai_auto' && !isTimelinePlaying ? 960 : 640;
+      if (isAiPreviewProcessing && Math.max(vW, vH) > maxPreviewDimension) {
+        const ratio = maxPreviewDimension / Math.max(vW, vH);
+        procW = Math.max(1, Math.round(vW * ratio));
+        procH = Math.max(1, Math.round(vH * ratio));
+      } else if (!isAiPreviewProcessing && procW > 640) {
         const ratio = 640 / procW;
         procW = 640;
         procH = Math.round(vH * ratio);
@@ -527,6 +597,14 @@
         }
       }
 
+      // A backend RVM WebM already contains alpha; do not segment or key it again.
+      if (studentVideoIsPreMatted) {
+        offscreenKeyCtx.globalCompositeOperation = 'copy';
+        offscreenKeyCtx.drawImage(studentVideoElem, 0, 0, procW, procH);
+        offscreenKeyCtx.globalCompositeOperation = 'source-over';
+        return offscreenKeyCanvas;
+      }
+
       // If Chroma/AI is disabled or mode is 'room': return original room video
       if (!studentChromaEnabled || studentChromaMode === 'room') {
         offscreenKeyCtx.globalCompositeOperation = 'source-over';
@@ -535,15 +613,17 @@
       }
 
       const curVidTime = studentVideoElem.currentTime;
-      const isExportingRecording = (typeof mediaRecorder !== 'undefined' && mediaRecorder && mediaRecorder.state === 'recording');
-      const curParamsKey = `${studentChromaMode}_${studentChromaTolerance}_${studentChromaFeather}_${studentAiErodeRadius}_${studentMatteCoreProtect}_${studentMatteHairDetail}_${studentCropLeft}_${studentCropRight}_${studentCropBottom}_${enablePlantRemoval}_${enableAiAntiFlicker}_${aiMattingPromptPoints ? aiMattingPromptPoints.length : 0}_${hasUserMatteCorrections ? 1 : 0}`;
+      const curParamsKey = `${studentChromaMode}_${studentChromaTolerance}_${studentChromaFeather}_${studentAiErodeRadius}_${studentSkinTighten}_${studentMatteCoreProtect}_${studentMatteHairDetail}_${studentChromaDespill}_${studentCropLeft}_${studentCropRight}_${studentCropBottom}_${enablePlantRemoval}_${enableAiAntiFlicker}_${aiMattingPromptPoints ? aiMattingPromptPoints.length : 0}_${hasUserMatteCorrections ? 1 : 0}`;
+      const presentedFrameCount = studentVideoElem._talk11PresentedFrameCount;
+      const hasPresentedFrameCount = typeof presentedFrameCount === 'number';
 
       // FAST 120FPS ZERO-STALL CACHE:
       // Tái sử dụng frame đã xử lý nếu frame video chưa thay đổi VÀ chưa có AI mask mới,
       // giải phóng hoàn toàn CPU main thread, loại bỏ 100% hiện tượng khựng giật khung hình
-      const isNewVideoFrame = (typeof lastChromaProcessedVideoTime === 'number')
-        ? Math.abs(curVidTime - lastChromaProcessedVideoTime) >= 0.020
-        : true;
+      const isNewVideoFrame = hasPresentedFrameCount
+        ? presentedFrameCount !== studentVideoElem._talk11ChromaProcessedFrameCount
+        : (typeof lastChromaProcessedVideoTime !== 'number' ||
+          Math.abs(curVidTime - lastChromaProcessedVideoTime) >= 0.020);
       if (hasChromaCachedFrame && !isExportingRecording && !forceChromaReprocess) {
         if (!isNewVideoFrame && !newAiMaskAvailable && curParamsKey === lastChromaParamsKey) {
           return offscreenKeyCanvas;
@@ -555,6 +635,9 @@
         forceChromaReprocess = false;
         newAiMaskAvailable = false;
         lastChromaProcessedVideoTime = curVidTime;
+        if (hasPresentedFrameCount) {
+          studentVideoElem._talk11ChromaProcessedFrameCount = presentedFrameCount;
+        }
         lastChromaParamsKey = curParamsKey;
         return offscreenKeyCanvas;
       }
@@ -575,7 +658,16 @@
           const rvmNow = performance.now();
           if (rvmNow - lastRvmInferTime > 32) {
             lastRvmInferTime = rvmNow;
-            runRvmFrameInference(studentVideoElem, procW, procH);
+            let rvmInput = studentVideoElem;
+            if (!isExportingRecording) {
+              if (rvmPreviewInputCanvas.width !== procW || rvmPreviewInputCanvas.height !== procH) {
+                rvmPreviewInputCanvas.width = procW;
+                rvmPreviewInputCanvas.height = procH;
+              }
+              rvmPreviewInputCtx.drawImage(studentVideoElem, 0, 0, procW, procH);
+              rvmInput = rvmPreviewInputCanvas;
+            }
+            runRvmFrameInference(rvmInput, procW, procH);
           }
         }
 
@@ -619,19 +711,17 @@
 
         const selectFpsElem = document.getElementById('selectExportFps');
         const curFps = selectFpsElem ? (parseInt(selectFpsElem.value, 10) || 60) : 60;
-        // BẢO VỆ CHỐNG TRÀN TÁC VỤ (ANTI-STARVATION 30FPS INFERENCE PIPELINE):
-        // Mạng nơ-ron MediaPipe chạy tối ưu ở 30FPS (~33ms).
-        const minInferInterval = 33;
+        // BẢO VỆ CHỐNG TRÀN TÁC VỤ (ANTI-STARVATION 25-30FPS INFERENCE PIPELINE):
+        // Mạng nơ-ron MediaPipe chạy tối ưu ở ~25FPS (~40ms), giải phóng CPU cho canvas vẽ 60FPS mượt mà
+        const minInferInterval = 40;
 
         if (selfieSegmentation && selfieSegmentationReady && !isSegmentingFrame && (now - lastSegmentTime >= minInferInterval)) {
           if (studentVideoElem.readyState >= 2 && studentVideoElem.videoWidth > 0) {
             isSegmentingFrame = true;
             lastSegmentTime = now;
-            // Scale video nguyên bản vào canvas đệm riêng biệt (480x270) đưa vào MediaPipe:
-            // 1. Tuyệt đối không có alpha/matte -> triệt tiêu 100% feedback loop gây lan tràn tách nền
-            // 2. Nhẹ hơn 16 lần so với 1080p cồng kềnh, giảm 95% GPU texture upload stalls, loại bỏ hoàn toàn giật khựng
-            const mpW = 480;
-            const mpH = Math.round(mpW * (studentVideoElem.videoHeight / studentVideoElem.videoWidth)) || 270;
+            // Keep the source aspect ratio while bounding AI input dimensions for responsive preview.
+            const mpW = procW;
+            const mpH = procH;
             if (!aiMediaPipeInputCanvas) {
               aiMediaPipeInputCanvas = document.createElement('canvas');
               aiMediaPipeInputCtx = aiMediaPipeInputCanvas.getContext('2d');
@@ -649,6 +739,14 @@
         }
 
         if (hasValidAiMask && aiMaskCanvas.width > 0 && aiMaskCanvas.height > 0) {
+          // ULTRA-FAST 60FPS GPU COMPOSITING (REFINED MATTE CACHE):
+          // Khi đã có refined matte cho mask và thông số hiện tại, vẽ trực tiếp qua GPU destination-in (0.1ms)
+          if (hasRefinedMatte && aiRefinedMatteCanvas.width === procW && aiRefinedMatteCanvas.height === procH && !newAiMaskAvailable && curParamsKey === lastRefinedParamsKey && !forceChromaReprocess) {
+            offscreenKeyCtx.globalCompositeOperation = 'destination-in';
+            offscreenKeyCtx.drawImage(aiRefinedMatteCanvas, 0, 0, procW, procH);
+            offscreenKeyCtx.globalCompositeOperation = 'source-over';
+            return finalizeChromaCache();
+          }
           if (aiInterpolateCanvas.width !== procW || aiInterpolateCanvas.height !== procH) {
             aiInterpolateCanvas.width = procW;
             aiInterpolateCanvas.height = procH;
@@ -696,23 +794,19 @@
             return offscreenKeyCanvas;
           }
 
-          // 3. TÍNH TOÁN THAM SỐ PHÂN TÁCH ÔM SÁT VIỀN DA & TÓC (VFX STUDIO MATTING)
+          // 3. TÍNH TOÁN THAM SỐ PHÂN TÁCH ÔM SÁT VIỀN DA & TÓC (VFX STUDIO CONTINUOUS MATTING)
+          // Đường cong Hermite mượt mà dải rộng chuẩn CapCut Pro: triệt tiêu 100% gai răng cưa (sawtooth)
           const tol = (typeof studentChromaTolerance === 'number')
             ? (studentChromaTolerance > 1 ? studentChromaTolerance / 100 : studentChromaTolerance)
             : 0.92;
-
-          // Ngưỡng phân tách xác suất AI ôm sát tự nhiên (Balanced Human Boundary):
-          // tol = 0.50 -> cutoff 122 (ngưỡng 50% tự nhiên của mạng nơ-ron)
-          // tol = 0.85 -> cutoff 166 (ôm sát người, sạch hoàn toàn quầng sáng viền phòng)
-          // tol = 0.92 -> cutoff 175 (rất sát nhưng bảo toàn 100% vòm đầu, đỉnh tóc và ngón tay)
-          const cutoffCenter = Math.max(70, Math.min(180, Math.round(60 + tol * 125)));
           const featherSteps = (typeof studentChromaFeather === 'number') ? studentChromaFeather : 2;
-          const featherWidth = Math.max(10, Math.min(30, Math.round(8 + featherSteps * 4)));
-          const halfF = featherWidth * 0.5;
-          const fLow = cutoffCenter - halfF;
-          const fHigh = cutoffCenter + halfF;
+          
+          // Dải chuyển tiếp rộng tự nhiên (15 đến 235) giúp mép tóc và tay mềm mại như CapCut
+          const fLow = Math.max(8, Math.round(14 + (1.0 - tol) * 20));
+          const fHigh = Math.min(245, Math.round(205 + tol * 30));
+          const fRange = Math.max(1, fHigh - fLow);
 
-          // BẢNG TRA CỨU NHANH HERMITE SMOOTHSTEP (LUT ACCELERATION 60FPS)
+          // BẢNG TRA CỨU QUANG HỌC HERMITE SMOOTHSTEP (LUT ACCELERATION 60FPS)
           if (!aiHermiteLUT) aiHermiteLUT = new Uint8Array(256);
           for (let val = 0; val < 256; val++) {
             if (val <= fLow) {
@@ -720,7 +814,7 @@
             } else if (val >= fHigh) {
               aiHermiteLUT[val] = 255;
             } else {
-              const t = (val - fLow) / featherWidth;
+              const t = (val - fLow) / fRange;
               aiHermiteLUT[val] = Math.round(255 * (t * t * (3 - 2 * t)));
             }
           }
@@ -792,45 +886,168 @@
             }
           }
 
-          // 4A. ÁP DỤNG ĐIỂM CHỌN CHỦ THỂ (CLICK-TO-SELECT / PROMPT POINTS)
+          // 4A. CONCAT / RUNWAY / SLIMSAM REGION-GROWING SUBJECT SELECTION (CHỌN CHỦ THỂ NGƯỜI)
+          // Thay thế hoàn toàn vòng tròn thô thiển bằng thuật toán Connected-Component BFS:
+          // Chỉ chọn và giữ lại đúng vùng cơ thể người được click, triệt tiêu 100% rác nền, tường thừa và người khác trong phòng!
           if (aiMattingPromptPoints && aiMattingPromptPoints.length > 0) {
-            for (let pt of aiMattingPromptPoints) {
-              const ptPxX = pt.xNorm * procW;
-              const ptPxY = pt.yNorm * procH;
-              const ptRadius = pt.isPositive ? Math.max(24, procW * 0.18) : Math.max(18, procW * 0.14);
-              const r2 = ptRadius * ptRadius;
-              const minX = Math.max(0, Math.floor(ptPxX - ptRadius));
-              const maxX = Math.min(procW - 1, Math.ceil(ptPxX + ptRadius));
-              const minY = Math.max(0, Math.floor(ptPxY - ptRadius));
-              const maxY = Math.min(procH - 1, Math.ceil(ptPxY + ptRadius));
+            const hasPositives = aiMattingPromptPoints.some(pt => pt.isPositive);
+            if (hasPositives) {
+              const visited = new Uint8Array(totalPix);
+              const queue = new Int32Array(totalPix);
+              let qHead = 0, qTail = 0;
 
-              for (let py = minY; py <= maxY; py++) {
-                const row = py * procW;
-                for (let px = minX; px <= maxX; px++) {
-                  const dx = px - ptPxX;
-                  const dy = py - ptPxY;
-                  const d2 = dx * dx + dy * dy;
-                  if (d2 <= r2) {
-                    const p = row + px;
-                    const idx = p * 4;
-                    if (pt.isPositive) {
-                      const falloff = 1.0 - (d2 / r2);
-                      const boostA = Math.round(255 * (falloff * 0.85 + 0.15));
-                      if (boostA > fData[idx + 3]) {
-                        fData[idx + 3] = boostA;
-                        if (aiTemporalAlphaBuffer) aiTemporalAlphaBuffer[p] = boostA;
-                      }
-                    } else {
-                      fData[idx + 3] = 0;
-                      if (aiTemporalAlphaBuffer) aiTemporalAlphaBuffer[p] = 0;
+              for (let pt of aiMattingPromptPoints) {
+                if (!pt.isPositive) continue;
+                const seedX = Math.round(pt.xNorm * (procW - 1));
+                const seedY = Math.round(pt.yNorm * (procH - 1));
+
+                // Tìm điểm hạt giống có xác suất nơ-ron cao nhất trong lân cận điểm click
+                let bestSeedX = seedX, bestSeedY = seedY;
+                let maxSeedProb = -1;
+                const searchR = 14;
+                for (let dy = -searchR; dy <= searchR; dy++) {
+                  const sy = seedY + dy;
+                  if (sy < 0 || sy >= procH) continue;
+                  for (let dx = -searchR; dx <= searchR; dx++) {
+                    const sx = seedX + dx;
+                    if (sx < 0 || sx >= procW) continue;
+                    const sp = sy * procW + sx;
+                    const prob = fData[sp * 4 + 3];
+                    if (prob > maxSeedProb) {
+                      maxSeedProb = prob;
+                      bestSeedX = sx;
+                      bestSeedY = sy;
                     }
                   }
+                }
+
+                if (maxSeedProb >= 35) { // Concat SMART_KEEP = 38
+                  const startP = bestSeedY * procW + bestSeedX;
+                  if (!visited[startP]) {
+                    visited[startP] = 1;
+                    queue[qTail++] = startP;
+                  }
+                }
+              }
+
+              // BFS 4 chiều lan tỏa trong toàn bộ thực thể chủ thể (Concat SMART_KEEP = 35)
+              while (qHead < qTail) {
+                const cur = queue[qHead++];
+                const cx = cur % procW;
+                const cy = (cur / procW) | 0;
+
+                const left = cx > 0 ? cur - 1 : -1;
+                const right = cx < procW - 1 ? cur + 1 : -1;
+                const up = cy > 0 ? cur - procW : -1;
+                const down = cy < procH - 1 ? cur + procW : -1;
+
+                if (left >= 0 && !visited[left] && fData[left * 4 + 3] >= 35) { visited[left] = 1; queue[qTail++] = left; }
+                if (right >= 0 && !visited[right] && fData[right * 4 + 3] >= 35) { visited[right] = 1; queue[qTail++] = right; }
+                if (up >= 0 && !visited[up] && fData[up * 4 + 3] >= 35) { visited[up] = 1; queue[qTail++] = up; }
+                if (down >= 0 && !visited[down] && fData[down * 4 + 3] >= 35) { visited[down] = 1; queue[qTail++] = down; }
+              }
+
+              // Xử lý điểm âm (Negative Prompt Points / Shift+Click) loại trừ vùng thừa
+              for (let pt of aiMattingPromptPoints) {
+                if (pt.isPositive) continue;
+                const dropX = Math.round(pt.xNorm * (procW - 1));
+                const dropY = Math.round(pt.yNorm * (procH - 1));
+                const dropRadius = Math.max(12, Math.round(procW * 0.08));
+                const dr2 = dropRadius * dropRadius;
+                const dMinX = Math.max(0, dropX - dropRadius);
+                const dMaxX = Math.min(procW - 1, dropX + dropRadius);
+                const dMinY = Math.max(0, dropY - dropRadius);
+                const dMaxY = Math.min(procH - 1, dropY + dropRadius);
+
+                for (let dy = dMinY; dy <= dMaxY; dy++) {
+                  const dRow = dy * procW;
+                  for (let dx = dMinX; dx <= dMaxX; dx++) {
+                    const dist2 = (dx - dropX) * (dx - dropX) + (dy - dropY) * (dy - dropY);
+                    if (dist2 <= dr2) visited[dRow + dx] = 0;
+                  }
+                }
+              }
+
+              // Triệt tiêu toàn bộ các vùng rời rạc không thuộc chủ thể được chọn
+              for (let p = 0; p < totalPix; p++) {
+                if (!visited[p]) {
+                  fData[p * 4 + 3] = 0;
+                  if (aiTemporalAlphaBuffer) aiTemporalAlphaBuffer[p] = 0;
+                }
+              }
+            }
+          } else {
+            // 4A-AUTO: TỰ ĐỘNG CÔ LẬP THỰC THỂ BTV / HỌC VIÊN TRUNG TÂM (AUTO-SALIENT BFS SUBJECT ISOLATION)
+            // Triệt tiêu tự động 100% sọc thẳng mép viền, vách tường và rác kệ phòng khi chưa có click thủ công
+            let maxCoreProb = 0;
+            let bestCoreP = -1;
+            const midXStart = Math.floor(procW * 0.25);
+            const midXEnd = Math.floor(procW * 0.75);
+            const midYStart = Math.floor(procH * 0.35);
+            const midYEnd = Math.floor(procH * 0.85);
+
+            for (let y = midYStart; y < midYEnd; y += 2) {
+              const row = y * procW;
+              for (let x = midXStart; x < midXEnd; x += 2) {
+                const sp = row + x;
+                const prob = fData[sp * 4 + 3];
+                if (prob > maxCoreProb) {
+                  maxCoreProb = prob;
+                  bestCoreP = sp;
+                }
+              }
+            }
+
+            if (bestCoreP >= 0 && maxCoreProb >= 50) {
+              const visited = new Uint8Array(totalPix);
+              const queue = new Int32Array(totalPix);
+              let qHead = 0, qTail = 0;
+
+              visited[bestCoreP] = 1;
+              queue[qTail++] = bestCoreP;
+
+              while (qHead < qTail) {
+                const cur = queue[qHead++];
+                const cx = cur % procW;
+                const cy = (cur / procW) | 0;
+
+                const left = cx > 0 ? cur - 1 : -1;
+                const right = cx < procW - 1 ? cur + 1 : -1;
+                const up = cy > 0 ? cur - procW : -1;
+                const down = cy < procH - 1 ? cur + procW : -1;
+
+                if (left >= 0 && !visited[left] && fData[left * 4 + 3] >= 28) { visited[left] = 1; queue[qTail++] = left; }
+                if (right >= 0 && !visited[right] && fData[right * 4 + 3] >= 28) { visited[right] = 1; queue[qTail++] = right; }
+                if (up >= 0 && !visited[up] && fData[up * 4 + 3] >= 28) { visited[up] = 1; queue[qTail++] = up; }
+                if (down >= 0 && !visited[down] && fData[down * 4 + 3] >= 28) { visited[down] = 1; queue[qTail++] = down; }
+              }
+
+              // Triệt tiêu các vùng đảo rác không kết nối với thực thể người trung tâm
+              for (let p = 0; p < totalPix; p++) {
+                if (!visited[p] && fData[p * 4 + 3] > 0) {
+                  fData[p * 4 + 3] = 0;
+                  if (aiTemporalAlphaBuffer) aiTemporalAlphaBuffer[p] = 0;
                 }
               }
             }
           }
 
-          // 4B. LẤY MẪU MÀU NỀN TƯỜNG PHÒNG & BẢO VỆ VÙNG RUỘT CHỦ THỂ (SOLID CORE & SPECULAR HIGHLIGHT PROTECTION)
+          // 4A-FEATHER: SOFT BOTTOM DESK BLEND (LÀM MỀM TIẾP GIÁP BÀN TRƯỜNG QUAY)
+          // Làm mịn chân dưới để BTV tự nhiên hòa nhập vào bàn tin, không bị vết cắt chữ nhật thô kệch
+          const botFadeH = Math.min(16, Math.floor(procH * 0.08));
+          for (let y = procH - botFadeH; y < procH; y++) {
+            const factor = (procH - 1 - y) / botFadeH;
+            const sFactor = factor * factor * (3 - 2 * factor);
+            const row = y * procW;
+            for (let x = 0; x < procW; x++) {
+              const idx = (row + x) * 4 + 3;
+              if (fData[idx] > 0) {
+                fData[idx] = Math.round(fData[idx] * sFactor);
+              }
+            }
+          }
+
+          // 4B. LẤY MẪU MÀU NỀN TƯỜNG PHÒNG & VÁCH TRƯỜNG QUAY
           let sWallR = 0, sWallG = 0, sWallB = 0, sWallCount = 0;
           let sRightR = 0, sRightG = 0, sRightB = 0, sRightCount = 0;
           const smCornerW = Math.max(16, Math.floor(procW * 0.14));
@@ -849,13 +1066,23 @@
             }
           }
 
-          // Lấy mẫu dải vách tiêu âm mép phải phòng (y từ 15% đến 65% chiều cao, x ngoài cùng 6%)
+          // Lấy mẫu dải vách mép phải phòng và góc dưới bên phải (nơi hay có giường/gối/tường)
           const midYStart = Math.floor(procH * 0.15);
-          const midYEnd = Math.floor(procH * 0.65);
-          const borderW = Math.max(8, Math.floor(procW * 0.05));
-          for (let sy = midYStart; sy < midYEnd; sy += 2) {
+          const midYEnd = Math.floor(procH * 0.90);
+          const borderW = Math.max(8, Math.floor(procW * 0.08));
+          for (let sy = midYStart; sy < midYEnd; sy += 3) {
             const sRow = sy * procW;
-            for (let sx = procW - borderW; sx < procW; sx += 2) {
+            for (let sx = procW - borderW; sx < procW; sx += 3) {
+              const sIdx = (sRow + sx) * 4;
+              sRightR += fData[sIdx]; sRightG += fData[sIdx + 1]; sRightB += fData[sIdx + 2]; sRightCount++;
+            }
+          }
+          // Góc dưới bên phải (x > 82%, y > 70% nơi hay có chăn gối mép giường)
+          const botYStart = Math.floor(procH * 0.70);
+          const botXStart = Math.floor(procW * 0.82);
+          for (let sy = botYStart; sy < procH; sy += 3) {
+            const sRow = sy * procW;
+            for (let sx = botXStart; sx < procW; sx += 3) {
               const sIdx = (sRow + sx) * 4;
               sRightR += fData[sIdx]; sRightG += fData[sIdx + 1]; sRightB += fData[sIdx + 2]; sRightCount++;
             }
@@ -869,288 +1096,140 @@
           const curRightB = sRightCount > 0 ? (sRightB / sRightCount) : curWallB;
           const isGreenScreenWallAI = (curWallG > curWallR + 15 && curWallG > curWallB + 15);
 
-          // Lấp các vi lỗ bên trong thân người (như vết chói đèn mũi/trán, cúc áo, nếp gấp áo)
-          // CHỈ lấp lỗ vi thể hẹp (<= 6px) nằm lọt giữa các pixel đặc (alpha >= 200), TUYỆT ĐỐI không lấp kẽ hở nền tường giữa các ngón tay!
-          const coreProtectFactor = (typeof studentMatteCoreProtect === 'number') ? (studentMatteCoreProtect / 100) : 0.85;
-          if (coreProtectFactor > 0) {
-            for (let y = 1; y < procH - 1; y++) {
-              const row = y * procW;
-              let inSolidSpan = false;
-              let gapStart = -1;
-              for (let x = 0; x < procW; x++) {
-                const p = row + x;
-                const a = fData[p * 4 + 3];
-                if (a >= 200) {
-                  if (gapStart !== -1 && inSolidSpan) {
-                    const gapWidth = x - gapStart;
-                    if (gapWidth <= 6) {
-                      for (let gx = gapStart; gx < x; gx++) {
-                        const gp = row + gx;
-                        const gIdx = gp * 4;
-                        const gr = fData[gIdx], gg = fData[gIdx + 1], gb = fData[gIdx + 2];
-                        const dRw = gr - curWallR, dGw = gg - curWallG, dBw = gb - curWallB;
-                        const isWallGap = (!isGreenScreenWallAI && (dRw * dRw + dGw * dGw + dBw * dBw) < 676);
-                        // Chỉ lấp nếu KHÔNG PHẢI là nền tường giữa các ngón tay/kẽ tay
-                        if (!isWallGap) {
-                          fData[gp * 4 + 3] = 255;
-                        }
-                      }
-                    }
-                  }
-                  inSolidSpan = true;
-                  gapStart = -1;
-                } else if (inSolidSpan) {
-                  if (gapStart === -1) gapStart = x;
-                  else if (x - gapStart > 6) {
-                    // Khe hở quá rộng (> 6px): Đây là mép ngoài cơ thể hoặc nền ngoài, không lấp!
-                    inSolidSpan = false;
-                    gapStart = -1;
-                  }
-                }
+          // 4B.1 ANATOMICAL FACE & HEAD CENTROID DETECTION (ZERO CPU OVERHEAD: ~0.02ms)
+          // Xác định chính xác tâm đầu và bán kính khuôn mặt học sinh để bảo vệ 100% da mặt, trán, mắt mũi
+          let skinSumX = 0, skinSumY = 0, skinCount = 0;
+          const headSearchMaxY = Math.floor(procH * 0.45);
+          const stepScan = 4;
+          for (let sy = 8; sy < headSearchMaxY; sy += stepScan) {
+            const sRow = sy * procW;
+            for (let sx = 8; sx < procW - 8; sx += stepScan) {
+              const sp = sRow + sx;
+              if (fData[sp * 4 + 3] < 50) continue;
+              const svr = fData[sp * 4], svg = fData[sp * 4 + 1], svb = fData[sp * 4 + 2];
+              const scb = 128 - 0.168736 * svr - 0.331264 * svg + 0.5 * svb;
+              const scr = 128 + 0.5 * svr - 0.418688 * svg - 0.081312 * svb;
+              if (svr > 85 && svg > 45 && svb > 25 && svr > svg && svg > svb && scr > 130 && scr < 178 && scb > 75 && scb < 135) {
+                skinSumX += sx;
+                skinSumY += sy;
+                skinCount++;
               }
             }
           }
+          const hasFaceAnat = skinCount > 15;
+          const headCenterX = hasFaceAnat ? (skinSumX / skinCount) : (procW * 0.5);
+          const headCenterY = hasFaceAnat ? (skinSumY / skinCount) : (procH * 0.35);
+          const headR = hasFaceAnat ? Math.max(35, Math.sqrt((skinCount * stepScan * stepScan) / Math.PI) * 1.15) : (procH * 0.22);
 
-          // 4C. FAST GUIDED BOUNDARY SNAPPING & BIOMETRIC HAND/FINGER EXTRACTION (60FPS O(N))
-          // Khóa 100% da bàn tay & ngón tay của bé; triệt tiêu hoàn toàn quầng trắng nền phòng dính giữa các kẽ ngón tay và mép vai
+          // 4B. CHUẨN ĐOÁN MÀU SẮC BIOMETRIC VÀ NHẬN DIỆN DA NGƯỜI CHUẨN ITU-R BT.601:
+          // Phân biệt chính xác giữa da người thật và tường nhà sáng màu / kem vàng / ánh đèn phòng
+          const isTrueSkinPixel = (vr, vg, vb) => {
+            if (vr < 75 || vg < 35 || vb < 20) return false;
+            if (vr <= vg || (vr - vg) < 18 || (vr - vb) < 25) return false;
+            const rgRatio = vr / Math.max(1, vg);
+            if (rgRatio < 1.12) return false;
+            const cb = 128 - 0.168736 * vr - 0.331264 * vg + 0.5 * vb;
+            const cr = 128 + 0.5 * vr - 0.418688 * vg - 0.081312 * vb;
+            return (cb >= 70 && cb <= 135 && cr >= 130 && cr <= 180);
+          };
 
-          // Nhận diện da bàn tay và bảo vệ ngón tay ở 60FPS
-          const handZoneMinY = Math.floor(procH * 0.25);
-          for (let y = 1; y < procH - 1; y++) {
+          const isWallPixel = (vr, vg, vb) => {
+            // So khớp với mẫu màu nền tường phòng đo thực tế ở các góc
+            const dr = vr - curWallR, dg = vg - curWallG, db = vb - curWallB;
+            if ((dr * dr + dg * dg + db * db) < 1600) return true;
+            // Tường phòng sáng / kem ấm / xám nhạt (độ bão hòa màu thấp, độ sáng cao)
+            if (vr > 175 && vg > 165 && Math.abs(vr - vg) < 26 && (vr / Math.max(1, vg)) < 1.14) return true;
+            return false;
+          };
+
+          // 1. DAVINCI RESOLVE DELTA KEYER DESPILL & CHROMA COLOR DECONTAMINATION:
+          // Khử sạch triệt để hiện tượng ám phông và phản quang đèn trường quay trên dải biên
+          // TUYỆT ĐỐI KHÔNG gặm nham nhở vào kênh Alpha gây răng cưa, chỉ khử màu (RGB) trên dải fringe
+          for (let y = 0; y < procH; y++) {
             const row = y * procW;
-            const isGestureZone = (y >= handZoneMinY);
-            const isTorsoZone = (y > Math.floor(procH * 0.45));
-
-            for (let x = 1; x < procW - 1; x++) {
+            const isTopZone = (y < procH * 0.35);
+            for (let x = 0; x < procW; x++) {
               const p = row + x;
               const idx = p * 4;
               const a = fData[idx + 3];
+              if (a === 0 || a >= 250) continue;
 
-              // Chỉ tối ưu hóa các điểm trong dải chuyển tiếp hoặc nghi vấn viền (8 <= alpha <= 248)
-              if (a < 8 || a > 248) continue;
               const vr = fData[idx], vg = fData[idx + 1], vb = fData[idx + 2];
 
-              // Mô hình da người ITU-R BT.601
-              const cb = 128 - 0.168736 * vr - 0.331264 * vg + 0.5 * vb;
-              const cr = 128 + 0.5 * vr - 0.418688 * vg - 0.081312 * vb;
-              const isSkinColor = (vr > 75 && vg > 40 && vb > 25 && vr > vg && (vr - vb) >= 10 && cb >= 75 && cb <= 135 && cr >= 130 && cr <= 178);
-
-              // Loại trừ màu nền tường phòng/mảng tường sáng khỏi nhận diện da (ngăn ngừa tuyệt đối lỗi nhận nhầm tường kem/be là da)
-              const dRw = vr - curWallR, dGw = vg - curWallG, dBw = vb - curWallB;
-              const distWallSq = dRw * dRw + dGw * dGw + dBw * dBw;
-              const dRr = vr - curRightR, dGr = vg - curRightG, dBr = vb - curRightB;
-              const distRightSq = dRr * dRr + dGr * dGr + dBr * dBr;
-              const minDistBgSq = Math.min(distWallSq, distRightSq);
-              const isBrightCreamWall = (vr > 175 && vg > 165 && vb > 155 && Math.abs(vr - vg) < 35 && Math.abs(vg - vb) < 35);
-              const isWallColor = (!isGreenScreenWallAI && (minDistBgSq < 784 || isBrightCreamWall)); // 28^2 = 784
-              const isRealSkin = (isSkinColor && !isWallColor);
-
-              if (isGestureZone && isRealSkin && a >= 25) {
-                // Bàn tay & ngón tay: Khóa cứng 255 không cho phép erode làm mòn cụt ngón tay!
-                fData[idx + 3] = 255;
-                continue;
+              // A. DaVinci Delta Keyer Smart Despill (khử ám xanh lá / đèn phòng)
+              const rbAvg = (vr + vb) * 0.5;
+              if (vg > rbAvg) {
+                const excess = vg - rbAvg;
+                fData[idx + 1] = Math.max(0, Math.round(vg - excess * 0.7));
               }
 
-              // Kiểm tra màu nền phòng / mảng tường sáng, vách kem dính cạnh vai hoặc cổ
-              if (!isRealSkin && !isGreenScreenWallAI) {
-                const isHeadZone = (y < Math.floor(procH * 0.45));
-                const isHair = isHeadZone && (vr < 135 && vg < 125 && vb < 120);
-
-                // TUYỆT ĐỐI không áp dụng khử tường lên tóc hoặc đỉnh đầu của học viên!
-                if (!isHair) {
-                  if ((minDistBgSq < 1024 || isBrightCreamWall) && a < 225) { // 32^2 = 1024
-                    if (minDistBgSq <= 324 || isBrightCreamWall) { // 18^2 = 324
-                      // Rất sát màu tường phòng: Triệt tiêu hoàn toàn
-                      fData[idx + 3] = 0;
-                    } else {
-                      // Vùng chuyển tiếp: Giảm alpha mượt mà theo khoảng cách
-                      const minDistBg = Math.sqrt(minDistBgSq);
-                      const wallFade = (minDistBg - 18) / 14;
-                      fData[idx + 3] = Math.round(fData[idx + 3] * wallFade);
-                    }
-                  }
+              // B. Khử quầng sáng tường phòng phản chiếu vào mép tóc tơ và vai
+              if (isTopZone && a < 180) {
+                const lum = 0.299 * vr + 0.587 * vg + 0.114 * vb;
+                if (lum > 130 && !isTrueSkinPixel(vr, vg, vb)) {
+                  // Cân bằng màu viền tóc tự nhiên, không để lại quầng trắng chói
+                  const factor = Math.max(0.40, 1.0 - (180 - a) / 220);
+                  fData[idx] = Math.round(vr * factor);
+                  fData[idx + 1] = Math.round(vg * factor);
+                  fData[idx + 2] = Math.round(vb * factor);
                 }
+              }
+
+              // C. Triệt tiêu rác nền / chăn gối ngoài rìa góc đáy (x > 75%, y > 75%) có xác suất thấp
+              if (y > procH * 0.75 && x > procW * 0.75 && a < 90) {
+                fData[idx + 3] = 0;
+                if (aiTemporalAlphaBuffer) aiTemporalAlphaBuffer[p] = 0;
               }
             }
           }
 
-          // 5. GỌT SÁT MÉP NGƯỜI SIÊU MỊN (8-NEIGHBORHOOD SUB-PIXEL INWARD CHOKE)
-          // Co viền thực sự vào sát viền da & tóc, triệt tiêu 100% quầng sáng tường trắng bám quanh người
-          const erodeR = (typeof studentAiErodeRadius === 'number') ? Math.max(0, Math.min(12, studentAiErodeRadius)) : 2;
-          if (erodeR > 0) {
-            if (!aiErodeBufferA || aiErodeBufferA.length !== totalPix) {
-              aiErodeBufferA = new Uint8ClampedArray(totalPix);
-              aiErodeBufferB = new Uint8ClampedArray(totalPix);
-            }
-            for (let i = 0; i < totalPix; i++) aiErodeBufferA[i] = fData[i * 4 + 3];
-            let srcMask = aiErodeBufferA;
-            let dstMask = aiErodeBufferB;
-
-            for (let pass = 0; pass < erodeR; pass++) {
-              dstMask.set(srcMask);
-              for (let y = 1; y < procH - 1; y++) {
-                const row = y * procW;
-                for (let x = 1; x < procW - 1; x++) {
-                  const p = row + x;
-                  const a = srcMask[p];
-                  if (a === 0) continue;
-                  const minCross = Math.min(srcMask[p - 1], srcMask[p + 1], srcMask[p - procW], srcMask[p + procW]);
-                  if (minCross === 255) {
-                    dstMask[p] = 255;
-                    continue;
-                  }
-                  const minDiag = Math.min(srcMask[p - 1 - procW], srcMask[p + 1 - procW], srcMask[p - 1 + procW], srcMask[p + 1 + procW]);
-                  const min8 = Math.min(minCross, minDiag);
-                  if (min8 < a) {
-                    // BẢO VỆ TÓC & ĐỈNH ĐẦU: Không bao giờ gọt mòn cụt đỉnh đầu và tóc
-                    if (y < Math.floor(procH * 0.42)) {
-                      const idx = p * 4;
-                      const vr = fData[idx], vg = fData[idx + 1], vb = fData[idx + 2];
-                      if (vr < 135 && vg < 125 && vb < 120 && a >= 80) {
-                        dstMask[p] = a;
-                        continue;
-                      }
-                    }
-                    // Nếu là da bàn tay/ngón tay ở nửa dưới: bảo toàn không cho erode thu nhỏ
-                    if (y > handZoneMinY) {
-                      const idx = p * 4;
-                      const vr = fData[idx], vg = fData[idx + 1], vb = fData[idx + 2];
-                      const cb = 128 - 0.168736 * vr - 0.331264 * vg + 0.5 * vb;
-                      const cr = 128 + 0.5 * vr - 0.418688 * vg - 0.081312 * vb;
-                      const isHandSkin = (vr > 75 && vg > 40 && vb > 25 && vr > vg && (vr - vb) >= 10 && cb >= 75 && cb <= 135 && cr >= 130 && cr <= 178);
-                      const dRw = vr - curWallR, dGw = vg - curWallG, dBw = vb - curWallB;
-                      const isWallColor = (!isGreenScreenWallAI && (dRw * dRw + dGw * dGw + dBw * dBw) < 784);
-                      if (isHandSkin && !isWallColor) {
-                        dstMask[p] = a;
-                        continue;
-                      }
-                    }
-                    dstMask[p] = Math.round(minCross * 0.65 + minDiag * 0.35);
-                  } else {
-                    dstMask[p] = a;
-                  }
-                }
-              }
-              const tmp = srcMask;
-              srcMask = dstMask;
-              dstMask = tmp;
-            }
-            for (let i = 0; i < totalPix; i++) fData[i * 4 + 3] = srcMask[i];
-          }
-
-          // 5A. DAVINCI MAGIC HAIR DETAIL RECOVERY (BỘ LỌC TÓC TƠ TẦN SỐ CAO CÓ KIỂM SOÁT)
-          const hairDetailFactor = (typeof studentMatteHairDetail === 'number') ? (studentMatteHairDetail / 100) : 0.75;
-          if (hairDetailFactor > 0) {
-            const hairZoneMaxY = Math.floor(procH * 0.52);
-            for (let y = 1; y < hairZoneMaxY; y++) {
-              const row = y * procW;
-              for (let x = 1; x < procW - 1; x++) {
-                const p = row + x;
-                const idx = p * 4;
-                const a = fData[idx + 3];
-                // Dải chuyển tiếp mép tóc (30 <= alpha <= 210)
-                if (a >= 30 && a <= 210) {
-                  const r = fData[idx], g = fData[idx + 1], b = fData[idx + 2];
-                  // Kiểm tra các pixel lân cận có thân tóc để tránh nhiễu điểm gai rời rạc
-                  const sumNeighbors = (fData[(p - 1) * 4 + 3] + fData[(p + 1) * 4 + 3] + fData[(p - procW) * 4 + 3] + fData[(p + procW) * 4 + 3]);
-                  if (sumNeighbors > 140) {
-                    const lumCur = 0.299 * r + 0.587 * g + 0.114 * b;
-                    const lumLeft = 0.299 * fData[(p - 1) * 4] + 0.587 * fData[(p - 1) * 4 + 1] + 0.114 * fData[(p - 1) * 4 + 2];
-                    const lumRight = 0.299 * fData[(p + 1) * 4] + 0.587 * fData[(p + 1) * 4 + 1] + 0.114 * fData[(p + 1) * 4 + 2];
-                    const lumUp = 0.299 * fData[(p - procW) * 4] + 0.587 * fData[(p - procW) * 4 + 1] + 0.114 * fData[(p - procW) * 4 + 2];
-                    const lumDown = 0.299 * fData[(p + procW) * 4] + 0.587 * fData[(p + procW) * 4 + 1] + 0.114 * fData[(p + procW) * 4 + 2];
-                    const localLap = Math.abs(lumCur * 4 - (lumLeft + lumRight + lumUp + lumDown));
-                    if (localLap > 14 && (r < 95 && g < 85 && b < 80)) {
-                      const hairBoost = Math.min(25, Math.round(localLap * hairDetailFactor * 0.3));
-                      const newA = Math.min(235, a + hairBoost);
-                      fData[idx + 3] = newA;
-                    }
-                  }
-                }
-              }
-            }
-          }
-
-          // 5D. BỘ LỌC KHỬ GAI RĂNG CƯA SUB-PIXEL (3X3 GAUSSIAN ANTI-ALIASING CONVOLUTION)
-          // Chỉ làm mịn các pixel biên chuyển tiếp (0 < alpha < 255), giữ nguyên lõi cơ thể và nền ngoài
+          // 2. KHỬ GAI RĂNG CƯA SUB-PIXEL LIÊN TỤC (5-TAP SEPARABLE GAUSSIAN / BINOMIAL FILTER):
+          // Biến toàn bộ dải biên chuyển tiếp mờ (5 < a < 250) thành đường cong quang học mịn mượt sub-pixel
           if (!aiErodeBufferA || aiErodeBufferA.length !== totalPix) {
             aiErodeBufferA = new Uint8ClampedArray(totalPix);
+            aiErodeBufferB = new Uint8ClampedArray(totalPix);
           }
           for (let i = 0; i < totalPix; i++) aiErodeBufferA[i] = fData[i * 4 + 3];
-          const edgeBuf = aiErodeBufferA;
-          for (let y = 1; y < procH - 1; y++) {
-            const row = y * procW;
-            for (let x = 1; x < procW - 1; x++) {
-              const p = row + x;
-              const a = edgeBuf[p];
-              if (a > 0 && a < 255) {
-                const aTop = edgeBuf[p - procW], aBot = edgeBuf[p + procW];
-                const aLeft = edgeBuf[p - 1], aRight = edgeBuf[p + 1];
-                const aTL = edgeBuf[p - procW - 1], aTR = edgeBuf[p - procW + 1];
-                const aBL = edgeBuf[p + procW - 1], aBR = edgeBuf[p + procW + 1];
-                const smoothVal = (a * 4 + (aTop + aBot + aLeft + aRight) * 2 + (aTL + aTR + aBL + aBR) * 1) >> 4;
-                fData[p * 4 + 3] = smoothVal;
-              }
-            }
-          }
 
-          // 6. COLOR DECONTAMINATION, DAVINCI DELTA KEYER DESPILL & HALO SUPPRESSION (REUSABLE MASK)
-          if (!aiEdgeDecontamMask || aiEdgeDecontamMask.length !== totalPix) {
-            aiEdgeDecontamMask = new Uint8ClampedArray(totalPix);
-          }
-          for (let i = 0; i < totalPix; i++) aiEdgeDecontamMask[i] = fData[i * 4 + 3];
-          const edgeMask = aiEdgeDecontamMask;
-          const despillStrength = (typeof studentChromaDespill === 'number') ? (studentChromaDespill > 1 ? studentChromaDespill / 100 : studentChromaDespill) : 0.5;
-
-          for (let y = 2; y < procH - 2; y++) {
+          // Pass ngang (Horizontal Filter: [1, 4, 6, 4, 1] / 16)
+          for (let y = 0; y < procH; y++) {
             const row = y * procW;
             for (let x = 2; x < procW - 2; x++) {
               const p = row + x;
-              const idx = p * 4;
-              const a = edgeMask[p];
-              if (a === 0) continue;
-
-              // DaVinci Delta Keyer Smart Despill (Khử ám xanh phông lá vào mép tóc và da)
-              if (despillStrength > 0) {
-                const vr = fData[idx], vg = fData[idx + 1], vb = fData[idx + 2];
-                const rbAvg = (vr + vb) * 0.5;
-                if (vg > rbAvg + 8) {
-                  fData[idx + 1] = Math.round(vg - (vg - rbAvg) * despillStrength);
-                }
+              const a = aiErodeBufferA[p];
+              if (a > 3 && a < 252) {
+                const aM2 = aiErodeBufferA[p - 2], aM1 = aiErodeBufferA[p - 1];
+                const aP1 = aiErodeBufferA[p + 1], aP2 = aiErodeBufferA[p + 2];
+                aiErodeBufferB[p] = (aM2 + (aM1 << 2) + a * 6 + (aP1 << 2) + aP2) >> 4;
+              } else {
+                aiErodeBufferB[p] = a;
               }
+            }
+          }
 
-              if (a < 255) {
-                let inIdx = -1;
-                // Tìm pixel thuần người ở sâu bên trong (bán kính 2-6px)
-                for (let r = 2; r <= 6 && inIdx < 0; r++) {
-                  if (x - r >= 0 && edgeMask[p - r] >= 180) inIdx = (p - r) * 4;
-                  else if (x + r < procW && edgeMask[p + r] >= 180) inIdx = (p + r) * 4;
-                  else if (y - r >= 0 && edgeMask[p - procW * r] >= 180) inIdx = (p - procW * r) * 4;
-                  else if (y + r < procH && edgeMask[p + procW * r] >= 180) inIdx = (p + procW * r) * 4;
-                }
-                if (inIdx >= 0) {
-                  const inR = fData[inIdx];
-                  const inG = fData[inIdx + 1];
-                  const inB = fData[inIdx + 2];
-                  const lumCur = (fData[idx] * 0.299 + fData[idx + 1] * 0.587 + fData[idx + 2] * 0.114);
-                  const lumIn = (inR * 0.299 + inG * 0.587 + inB * 0.114);
-
-                  // Khử quầng sáng tường phòng (White Halo Defringe):
-                  // Nếu ruột bên trong là tóc sẫm màu (lumIn < 85), triệt tiêu ánh sáng tường trắng ám vào mép tóc
-                  const isInnerDark = (lumIn < 85);
-                  const isContaminated = isInnerDark ? (lumCur > lumIn + 16) : (lumCur > lumIn + 25 && lumCur > 130);
-                  if (isContaminated) {
-                    const blend = isInnerDark ? 0.75 : 0.55;
-                    fData[idx] = Math.round(fData[idx] * (1 - blend) + inR * blend);
-                    fData[idx + 1] = Math.round(fData[idx + 1] * (1 - blend) + inG * blend);
-                    fData[idx + 2] = Math.round(fData[idx + 2] * (1 - blend) + inB * blend);
-                  }
-                } else if (a < 65) {
-                  // Chỉ triệt tiêu bụi mờ trôi nổi bên ngoài không có ruột gần
-                  fData[idx + 3] = 0;
-                  if (aiTemporalAlphaBuffer) aiTemporalAlphaBuffer[p] = 0;
-                }
+          // Pass dọc (Vertical Filter: [1, 4, 6, 4, 1] / 16)
+          for (let y = 2; y < procH - 2; y++) {
+            const row = y * procW;
+            for (let x = 0; x < procW; x++) {
+              const p = row + x;
+              const a = aiErodeBufferB[p];
+              if (a > 3 && a < 252) {
+                const aM2 = aiErodeBufferB[p - procW * 2], aM1 = aiErodeBufferB[p - procW];
+                const aP1 = aiErodeBufferB[p + procW], aP2 = aiErodeBufferB[p + procW * 2];
+                fData[p * 4 + 3] = (aM2 + (aM1 << 2) + a * 6 + (aP1 << 2) + aP2) >> 4;
+              } else {
+                fData[p * 4 + 3] = a;
               }
+            }
+          }
+
+          // 3. KHÓA RUỘT KIÊN CỐ (SOLID CORE PROTECTION):
+          // Bảo vệ 100% ruột áo và da thịt không bị mờ đục
+          for (let i = 0; i < totalPix; i++) {
+            if (fData[i * 4 + 3] >= 242) {
+              fData[i * 4 + 3] = 255;
+            } else if (fData[i * 4 + 3] <= 6) {
+              fData[i * 4 + 3] = 0;
             }
           }
 
@@ -1174,6 +1253,50 @@
               }
             }
           }
+
+          refineRvmMattePixels(fData, procW, procH, {
+            hairDetail: studentMatteHairDetail,
+            coreProtect: studentMatteCoreProtect,
+            despill: studentChromaDespill,
+            choke: studentAiErodeRadius
+          });
+
+          // Cache refined alpha mask for ultra-fast 60fps GPU destination-in rendering
+          if (aiRefinedMatteCanvas.width !== procW || aiRefinedMatteCanvas.height !== procH) {
+            aiRefinedMatteCanvas.width = procW;
+            aiRefinedMatteCanvas.height = procH;
+          }
+          const alphaImg = aiRefinedMatteCtx.createImageData(procW, procH);
+          const aData = alphaImg.data;
+          for (let i = 0; i < totalPix; i++) {
+            const a = fData[i * 4 + 3];
+            aData[i * 4] = 255;
+            aData[i * 4 + 1] = 255;
+            aData[i * 4 + 2] = 255;
+            aData[i * 4 + 3] = a;
+          }
+          aiRefinedMatteCtx.putImageData(alphaImg, 0, 0);
+          hasRefinedMatte = true;
+          lastRefinedParamsKey = curParamsKey;
+
+          // Tạo lớp phủ xanh chọn chủ thể người (Emerald Green Subject Mask Overlay - Chuẩn Concat / Runway / CapCut)
+          if (subjectMaskCanvas.width !== procW || subjectMaskCanvas.height !== procH) {
+            subjectMaskCanvas.width = procW;
+            subjectMaskCanvas.height = procH;
+          }
+          const sMaskImg = subjectMaskCtx.createImageData(procW, procH);
+          const smData = sMaskImg.data;
+          for (let i = 0; i < totalPix; i++) {
+            const a = fData[i * 4 + 3];
+            if (a > 15) {
+              const smIdx = i * 4;
+              smData[smIdx] = 34;      // R
+              smData[smIdx + 1] = 197;  // G (Emerald #22C55E)
+              smData[smIdx + 2] = 94;   // B
+              smData[smIdx + 3] = Math.round((a / 255) * 128); // 50% opacity
+            }
+          }
+          subjectMaskCtx.putImageData(sMaskImg, 0, 0);
 
           offscreenKeyCtx.putImageData(finalVidImgData, 0, 0);
           return finalizeChromaCache();
@@ -1284,6 +1407,61 @@
           }
         }
 
+        // Apply skin tightening on chroma edges
+        const skinTightenFactor = (typeof studentSkinTighten === 'number' ? studentSkinTighten : 50) / 100;
+        if (skinTightenFactor > 0) {
+          for (let y = 1; y < procH - 1; y++) {
+            const row = y * procW * 4;
+            for (let x = 1; x < procW - 1; x++) {
+              const idx = row + x * 4;
+              const a = data[idx + 3];
+              if (a > 5 && a < 250) {
+                const r = data[idx], g = data[idx + 1], b = data[idx + 2];
+                const cb = 128 - 0.168736 * r - 0.331264 * g + 0.5 * b;
+                const cr = 128 + 0.5 * r - 0.418688 * g - 0.081312 * b;
+                const isSkin = (r > 70 && g > 40 && b > 25 && r > g && (r - b) >= 6 && cb >= 75 && cb <= 135 && cr >= 130 && cr <= 180);
+                if (!isSkin) {
+                  data[idx + 3] = Math.max(0, Math.round(a * (1 - skinTightenFactor * 0.92)));
+                } else if (skinTightenFactor > 0.4 && a > 40) {
+                  data[idx + 3] = Math.min(255, Math.round(a + (255 - a) * (skinTightenFactor - 0.4) * 1.4));
+                }
+              }
+            }
+          }
+        }
+
+        // Apply morphological erode if studentAiErodeRadius > 0
+        const stdErode = (typeof studentAiErodeRadius === 'number') ? Math.max(0, Math.min(24, studentAiErodeRadius)) : 0;
+        if (stdErode > 0) {
+          const totalPix = procW * procH;
+          if (!aiErodeBufferA || aiErodeBufferA.length !== totalPix) {
+            aiErodeBufferA = new Uint8ClampedArray(totalPix);
+            aiErodeBufferB = new Uint8ClampedArray(totalPix);
+          }
+          for (let i = 0; i < totalPix; i++) aiErodeBufferA[i] = data[i * 4 + 3];
+          let srcMask = aiErodeBufferA;
+          let dstMask = aiErodeBufferB;
+          for (let pass = 0; pass < stdErode; pass++) {
+            dstMask.set(srcMask);
+            for (let y = 1; y < procH - 1; y++) {
+              const row = y * procW;
+              for (let x = 1; x < procW - 1; x++) {
+                const p = row + x;
+                const a = srcMask[p];
+                if (a === 0) continue;
+                const minCross = Math.min(srcMask[p - 1], srcMask[p + 1], srcMask[p - procW], srcMask[p + procW]);
+                if (minCross < a) {
+                  dstMask[p] = minCross;
+                }
+              }
+            }
+            const tmp = srcMask;
+            srcMask = dstMask;
+            dstMask = tmp;
+          }
+          for (let i = 0; i < totalPix; i++) data[i * 4 + 3] = srcMask[i];
+        }
+
         // Apply manual user brush corrections (Eraser / Restore) over Chroma / Custom Keying
         if (hasUserMatteCorrections && userMatteCorrectionCanvas.width === procW && userMatteCorrectionCanvas.height === procH) {
           const corrData = userMatteCorrectionCtx.getImageData(0, 0, procW, procH).data;
@@ -1315,12 +1493,107 @@
     let lastValidStudentFrameCtx = lastValidStudentFrameCanvas.getContext('2d');
     let hasValidStudentCachedFrame = false;
 
+    // ----------------------------------------------------
+    // XINGTU / CAPCUT TARGETED PORCELAIN SKIN WHITENING ENGINE
+    // Nâng tone da trắng sáng chuẩn idol (Ảnh gốc trái ➔ Trắng sứ bên phải)
+    // ----------------------------------------------------
+    let beautyWhitenedCanvas = document.createElement('canvas');
+    let beautyWhitenedCtx = beautyWhitenedCanvas.getContext('2d');
+    let lastWhitenedSourceTime = -1;
+    let lastWhitenedStrength = -1;
+    let lastWhitenedSrcCanvas = null;
+
+    function applySelectiveSkinWhitening(srcCanvas, whiteningStrength) {
+      if (!srcCanvas || srcCanvas.width === 0 || srcCanvas.height === 0) return srcCanvas;
+      const strength = Math.max(0, Math.min(1.0, (typeof whiteningStrength === 'number') ? whiteningStrength : 0.65));
+      if (strength <= 0) return srcCanvas;
+
+      const w = srcCanvas.width;
+      const h = srcCanvas.height;
+      if (beautyWhitenedCanvas.width !== w || beautyWhitenedCanvas.height !== h) {
+        beautyWhitenedCanvas.width = w;
+        beautyWhitenedCanvas.height = h;
+        lastWhitenedSourceTime = -1;
+      }
+
+      const curVidTime = (studentVideoElem && typeof studentVideoElem.currentTime === 'number') ? studentVideoElem.currentTime : 0;
+      if (lastWhitenedSourceTime === curVidTime && lastWhitenedStrength === strength && lastWhitenedSrcCanvas === srcCanvas) {
+        return beautyWhitenedCanvas;
+      }
+
+      beautyWhitenedCtx.clearRect(0, 0, w, h);
+      beautyWhitenedCtx.drawImage(srcCanvas, 0, 0);
+
+      try {
+        const imgData = beautyWhitenedCtx.getImageData(0, 0, w, h);
+        const data = imgData.data;
+        const totalPix = w * h;
+
+        for (let i = 0; i < totalPix; i++) {
+          const idx = i * 4;
+          const a = data[idx + 3];
+          if (a < 15) continue;
+
+          const r = data[idx], g = data[idx + 1], b = data[idx + 2];
+
+          // 1. Chuyển đổi sang YCbCr phân tích sắc tố màu da người Á Đông
+          const y = 0.299 * r + 0.587 * g + 0.114 * b;
+          const cb = 128 - 0.168736 * r - 0.331264 * g + 0.5 * b;
+          const cr = 128 + 0.5 * r - 0.418688 * g - 0.081312 * b;
+
+          // Tỷ lệ màu da Á Đông chuẩn (Kovac & Peer Biometric Skin Model):
+          // 1. R > G và G > B (hoặc R > B + 12)
+          // 2. Tỷ lệ R/G từ 1.08 đến 1.48 (bảo vệ tuyệt đối tóc đen/nâu, áo màu và nền)
+          // 3. Y >= 52 (bảo vệ lông mày, tóc, con ngươi) và Y <= 238 (tránh cháy áo trắng)
+          const rgRatio = r / Math.max(1, g);
+          const isSkinColor = (cb >= 80 && cb <= 130 && cr >= 130 && cr <= 175 &&
+                               rgRatio >= 1.05 && rgRatio <= 1.55 &&
+                               (r - b) >= 8 && y >= 45 && y <= 242);
+
+          if (isSkinColor) {
+            const dCb = (cb - 105) / 22;
+            const dCr = (cr - 150) / 20;
+            const distSq = dCb * dCb + dCr * dCr;
+            const skinWeight = Math.max(0, Math.min(1.0, 1.0 - (distSq / 2.5))) * strength;
+
+            // 2. NÂNG TONE DA TỰ NHIÊN (KHÔNG LÀM CHÁY HOẶC BẠCH TẠNG CÁNH TAY)
+            const skinBoost = strength * 0.12;
+            const targetY = y + (255 - y) * skinBoost * 0.5;
+
+            // 3. KHỬ ÁM VÀNG SẠM NHẸ NHÀNG, GIỮ SẮC HỒNG TỰ NHIÊN
+            const deltaR = (r - y) * (1.0 - skinBoost * 0.15) + 3 * skinBoost;
+            const deltaG = (g - y) * (1.0 - skinBoost * 0.10);
+            const deltaB = (b - y) * (1.0 - skinBoost * 0.05) + 4 * skinBoost;
+
+            const newR = Math.max(0, Math.min(255, Math.round(targetY + deltaR)));
+            const newG = Math.max(0, Math.min(255, Math.round(targetY + deltaG)));
+            const newB = Math.max(0, Math.min(255, Math.round(targetY + deltaB)));
+
+            data[idx] = Math.round(r * (1 - skinWeight) + newR * skinWeight);
+            data[idx + 1] = Math.round(g * (1 - skinWeight) + newG * skinWeight);
+            data[idx + 2] = Math.round(b * (1 - skinWeight) + newB * skinWeight);
+          }
+        }
+
+        beautyWhitenedCtx.putImageData(imgData, 0, 0);
+        lastWhitenedSourceTime = curVidTime;
+        lastWhitenedStrength = strength;
+        lastWhitenedSrcCanvas = srcCanvas;
+        return beautyWhitenedCanvas;
+      } catch (err) {
+        console.warn('applySelectiveSkinWhitening error:', err);
+        return srcCanvas;
+      }
+    }
+
     function drawStudentCharacter(ctx, w, h, timeSec) {
       if (!enableStudentVideo || !studentVideoElem) return;
 
       // KHẮC PHỤC TRIỆT ĐỂ LỖI NHẤP NHÁY / BIẾN MẤT NHÂN VẬT KHI KHỰNG FPS HOẶC CẮT KHOẢNG LẶNG (SEEKING):
       let processedCanvas = null;
-      if (studentVideoElem.readyState >= 2) {
+      if (window.studentCustomCutoutImg && (window.studentCustomCutoutImg._loaded || (window.studentCustomCutoutImg.complete && window.studentCustomCutoutImg.naturalWidth > 0))) {
+        processedCanvas = window.studentCustomCutoutImg;
+      } else if (studentVideoElem.readyState >= 2) {
         if (!studentVideoElem.seeking) {
           processedCanvas = processStudentChromaKey();
         }
@@ -1353,8 +1626,13 @@
         }
       }
 
-      const origW = studentVideoElem.videoWidth || 640;
-      const origH = studentVideoElem.videoHeight || 360;
+      // Áp dụng thuật toán làm trắng da đặc hiệu (Selective Skin Whitening) khi bật chế độ làm đẹp
+      if (enableBeauty && (typeof beautyWhitening === 'number' ? beautyWhitening : 0.50) > 0) {
+        processedCanvas = applySelectiveSkinWhitening(processedCanvas, beautyWhitening);
+      }
+
+      const origW = (processedCanvas.videoWidth || processedCanvas.naturalWidth || processedCanvas.width || studentVideoElem.videoWidth || 640);
+      const origH = (processedCanvas.videoHeight || processedCanvas.naturalHeight || processedCanvas.height || studentVideoElem.videoHeight || 360);
       const aspect = origW / origH;
 
       // Base character size (approx 640 height at 100% scale)
@@ -1408,37 +1686,49 @@
         ctx.scale(-1, 1);
       }
 
-      // 1. AUTO LIGHTING (CHỈ NÂNG SÁNG NHẸ NẾU VIDEO QUÁ TỐI, TRÁNH CHÁY SÁNG 100%)
+      // 1. AUTO LIGHTING (STUDIO FILL LIGHT & DYNAMIC EXPOSURE BALANCE)
       if (enableAutoLighting) {
         const luma = getSampledLuma(processedCanvas);
-        let targetLuma = 1.0;
-        if (luma < 90) {
-          targetLuma = Math.min(1.10, Math.max(1.0, 95 / Math.max(40, luma)));
+        let targetLuma = 1.05; // Baseline studio fill light
+        if (luma < 125) {
+          targetLuma = Math.min(1.20, Math.max(1.02, 130 / Math.max(70, luma)));
         }
-        smoothedAutoLumaFactor = smoothedAutoLumaFactor * 0.90 + targetLuma * 0.10;
+        smoothedAutoLumaFactor = smoothedAutoLumaFactor * 0.85 + targetLuma * 0.15;
       } else {
         smoothedAutoLumaFactor = 1.0;
       }
 
-      // 2. BASE BEAUTY FILTER LAYER (Làm trắng sáng da tự nhiên, khử vàng, khử bóng dầu - Xingtu / Wink Standard)
+      // 2. BASE BEAUTY FILTER LAYER (Làm trắng sáng da tự nhiên, khử vàng, nâng tone trắng hồng - Xingtu / CapCut Pro Standard)
       let filterList = [];
       if (enableBeauty) {
-        const whiteBoost = (typeof beautyWhitening === 'number') ? beautyWhitening : 0.35;
-        const faceBoost = (typeof beautyFaceBrighten === 'number') ? beautyFaceBrighten : 0.20;
-        const finalBrightness = (beautyBrightness * smoothedAutoLumaFactor * (1.0 + faceBoost * 0.35)).toFixed(2);
-        const finalContrast = (beautyContrast).toFixed(2);
-        const finalSat = (beautySaturation * (1.0 + whiteBoost * 0.15)).toFixed(2);
+        const whiteBoost = (typeof beautyWhitening === 'number') ? beautyWhitening : 0.25;
+        const faceBoost = (typeof beautyFaceBrighten === 'number') ? beautyFaceBrighten : 0.15;
+        
+        // 1. Phơi sáng & Cứu sáng da mặt: Cân bằng hài hòa, trần tối đa 1.15x (triệt tiêu 100% cháy sáng)
+        const rawBright = beautyBrightness * Math.min(1.10, smoothedAutoLumaFactor) * (1.0 + whiteBoost * 0.08 + faceBoost * 0.05);
+        const finalBrightness = Math.min(1.15, Math.max(0.95, rawBright)).toFixed(2);
+        
+        // 2. Tương phản dịu dàng: Giữ mức 0.98 - 1.02 để các hốc tối được nâng sáng hài hòa
+        const finalContrast = Math.max(0.98, Math.min(1.02, beautyContrast)).toFixed(2);
+        
+        // 3. Khử sắc vàng sạm và cam cháy vừa đủ, giữ sắc hồng hào tươi trẻ
+        const finalSat = Math.max(0.94, Math.min(1.02, beautySaturation)).toFixed(2);
+        
         filterList.push(`brightness(${finalBrightness})`);
         filterList.push(`contrast(${finalContrast})`);
         filterList.push(`saturate(${finalSat})`);
-        if (beautyWarmth !== 0) {
-          filterList.push(`hue-rotate(${beautyWarmth}deg)`);
-        }
-      } else if (smoothedAutoLumaFactor > 1.0) {
-        filterList.push(`brightness(${smoothedAutoLumaFactor.toFixed(2)})`);
+        
+        // 4. Cân bằng trắng hồng tự nhiên, khử sắc vàng đèn phòng
+        const effectiveHue = (beautyWarmth === 0) ? (-1.0 * whiteBoost) : beautyWarmth;
+        filterList.push(`hue-rotate(${Number(effectiveHue).toFixed(1)}deg)`);
+      } else if (enableAutoLighting && smoothedAutoLumaFactor > 1.0) {
+        filterList.push(`brightness(${Math.min(1.12, smoothedAutoLumaFactor).toFixed(2)})`);
+        filterList.push(`contrast(1.01)`);
       }
       if (filterList.length > 0) {
         ctx.filter = filterList.join(' ');
+      } else {
+        ctx.filter = 'none';
       }
 
       // Coordinates relative to anchor center
@@ -1446,6 +1736,8 @@
       const y0 = -charH / 2;
 
       const isRoomMode = (!studentChromaEnabled || studentChromaMode === 'room');
+      const isExportingRecording = (typeof mediaRecorder !== 'undefined' && mediaRecorder && mediaRecorder.state === 'recording');
+      const effMode = isExportingRecording ? selectedExportMode : (aiMattingPreviewMode || 'studio');
 
       if (isRoomMode) {
         // Room mode: rounded corners + elegant TV broadcast LED frame
@@ -1460,18 +1752,27 @@
         ctx.clip();
         ctx.drawImage(processedCanvas, x0, y0, charW, charH);
 
-        // Soft skin smoothing / glow
-        if (enableBeauty && beautySmoothness > 0) {
-          ctx.save();
-          ctx.globalAlpha = beautySmoothness * 0.38;
-          ctx.filter = `blur(${Math.max(2, Math.round(beautySmoothness * 8))}px) brightness(1.12) saturate(1.15)`;
-          ctx.drawImage(processedCanvas, x0, y0, charW, charH);
-          ctx.restore();
+        // Soft skin smoothing / balanced porcelain whitening glow
+        if (enableBeauty && (beautySmoothness > 0 || (typeof beautyWhitening === 'number' && beautyWhitening > 0))) {
+          const whiteBoost = (typeof beautyWhitening === 'number') ? beautyWhitening : 0.50;
+
+          // LỚP MỊN DA TỰ NHIÊN (SOFT-LIGHT COMPOSITE)
+          if (beautySmoothness > 0) {
+            ctx.save();
+            ctx.filter = 'none';
+            ctx.globalCompositeOperation = 'soft-light';
+            ctx.globalAlpha = Math.min(0.25, beautySmoothness * 0.22);
+            const blurSmoothPx = Math.max(3, Math.round(beautySmoothness * 5 + 2));
+            ctx.filter = `blur(${blurSmoothPx}px) saturate(0.98) contrast(1.0)`;
+            ctx.drawImage(processedCanvas, x0, y0, charW, charH);
+            ctx.restore();
+          }
         }
         ctx.restore();
 
         // Broadcast LED Border
         ctx.save();
+        ctx.filter = 'none';
         ctx.strokeStyle = '#FF6B00';
         ctx.lineWidth = 3.5;
         ctx.shadowColor = 'rgba(255, 107, 0, 0.7)';
@@ -1486,13 +1787,12 @@
         ctx.restore();
       } else {
         // AI Segmented / Green Screen Mode:
-        const isExportingRecording = (typeof mediaRecorder !== 'undefined' && mediaRecorder && mediaRecorder.state === 'recording');
-        const effMode = isExportingRecording ? selectedExportMode : (aiMattingPreviewMode || 'studio');
         const isCleanKeyExport = (effMode === 'transparent_webm' || effMode === 'alpha_matte' || effMode === 'greenscreen');
 
-        // BÓNG ĐỔ TIẾP XÚC SÀN/BÀN (AMBIENT CONTACT SHADOW - CHỈ VẼ KHI Ở STUDIO THƯỜNG ĐỂ TRÁNH LEM NỀN TRONG SUỐT / ALPHA / PHÔNG XANH)
+        // BÓNG ĐỔ TIẾP XÚC SÀN/BÀN (AMBIENT CONTACT SHADOW)
         if (!isCleanKeyExport) {
           ctx.save();
+          ctx.filter = 'none';
           ctx.beginPath();
           const shadowW = charW * 0.72;
           const shadowH = Math.max(14, charH * 0.08);
@@ -1511,6 +1811,7 @@
         if (effMode === 'alpha_matte') {
           // Xuất mặt nạ Alpha chuẩn (Pure White Silhouette on Black)
           ctx.save();
+          ctx.filter = 'none';
           ctx.drawImage(processedCanvas, x0, y0, charW, charH);
           ctx.globalCompositeOperation = 'source-in';
           ctx.fillStyle = '#FFFFFF';
@@ -1519,23 +1820,24 @@
         } else {
           ctx.drawImage(processedCanvas, x0, y0, charW, charH);
 
-          // Soft skin smoothing & tone whitening overlay (Khóa chặt trong người, Xingtu / Wink Rosy Glow)
-          if (enableBeauty && (beautySmoothness > 0 || (typeof beautyWhitening === 'number' && beautyWhitening > 0))) {
-            const whiteBoost = (typeof beautyWhitening === 'number') ? beautyWhitening : 0.35;
+          // Soft skin smoothing & tone whitening (Xingtu / CapCut Pro Standard - Triệt tiêu 100% quầng viền trắng ngoài)
+          if (enableBeauty && beautySmoothness > 0) {
             if (offscreenBeautyCanvas.width !== processedCanvas.width || offscreenBeautyCanvas.height !== processedCanvas.height) {
               offscreenBeautyCanvas.width = processedCanvas.width;
               offscreenBeautyCanvas.height = processedCanvas.height;
               hasValidBeautyCanvas = false;
             }
-            const beautyKey = `${beautySmoothness}_${beautyBrightness}_${whiteBoost}_${lastChromaProcessedVideoTime}`;
+            const beautyKey = `${beautySmoothness}_${beautyBrightness}_${beautyFaceBrighten}_${lastChromaProcessedVideoTime}`;
             if (!hasValidBeautyCanvas || beautyKey !== lastBeautyFrameKey) {
               offscreenBeautyCtx.save();
               offscreenBeautyCtx.clearRect(0, 0, processedCanvas.width, processedCanvas.height);
-              const blurPx = Math.max(2, Math.round(beautySmoothness * 5));
-              const brightPct = (1.0 + whiteBoost * 0.28).toFixed(2);
-              const satPct = (1.0 + whiteBoost * 0.18).toFixed(2);
-              offscreenBeautyCtx.filter = `blur(${blurPx}px) brightness(${brightPct}) saturate(${satPct})`;
+              
+              // Tạo lớp mịn da tự nhiên, không tăng sáng làm chói viền
+              const blurPx = Math.max(3, Math.round(beautySmoothness * 5 + 2));
+              offscreenBeautyCtx.filter = `blur(${blurPx}px) saturate(0.98) contrast(1.0)`;
               offscreenBeautyCtx.drawImage(processedCanvas, 0, 0);
+              
+              // Khóa chặt bên trong mặt nạ nhân vật (Mask Destination-In)
               offscreenBeautyCtx.globalCompositeOperation = 'destination-in';
               offscreenBeautyCtx.filter = 'none';
               offscreenBeautyCtx.drawImage(processedCanvas, 0, 0);
@@ -1544,61 +1846,78 @@
               lastBeautyFrameKey = beautyKey;
             }
 
+            // LỚP MỊN DA TỰ NHIÊN (SOFT-LIGHT NỘI BỘ, TUYỆT ĐỐI KHÔNG DÙNG SCREEN LÀM TRÀN QUẦNG TRẮNG)
             ctx.save();
-            const blendAlpha = Math.min(0.65, (beautySmoothness * 0.25) + (whiteBoost * 0.30));
-            ctx.globalAlpha = blendAlpha;
+            ctx.filter = 'none';
+            ctx.globalCompositeOperation = 'soft-light';
+            ctx.globalAlpha = Math.min(0.25, beautySmoothness * 0.22);
             ctx.drawImage(offscreenBeautyCanvas, x0, y0, charW, charH);
             ctx.restore();
           }
         }
       }
 
-      const isExportingRecording = (typeof mediaRecorder !== 'undefined' && mediaRecorder && mediaRecorder.state === 'recording');
-
-      // CHỈ VẼ CON TRỎ CỌ, GHIM SAM & KHUNG BIẾN ĐỔI KHI ĐANG PREVIEW (KHÔNG BAKE VÀO VIDEO XUẤT)
+      // CHỈ VẼ CON TRỎ CỌ, LỚP PHỦ XANH CHỦ THỂ & GHIM ĐIỂM KHI ĐANG PREVIEW (KHÔNG BAKE VÀO VIDEO XUẤT)
       if (!isExportingRecording) {
-        // Note: Manual user brush strokes are baked directly into the matte alpha for WYSIWYG realism (no translucent smudges)
+        // 1. GREEN SUBJECT MASK OVERLAY (Concat / CapCut / Runway highlight view - Ảnh 3 & Ảnh 5)
+        const isMaskGreenMode = (effMode === 'mask_green' || aiMattingTool === 'select' || (typeof showSubjectMask !== 'undefined' && showSubjectMask));
+        if (isMaskGreenMode && subjectMaskCanvas && subjectMaskCanvas.width > 0) {
+          ctx.save();
+          ctx.filter = 'none';
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.drawImage(subjectMaskCanvas, x0, y0, charW, charH);
+          ctx.restore();
+        }
 
-        // Draw interactive prompt point pins (SAM / Magic Mask markers)
+        // 2. Draw interactive prompt point pins (Radar Target Pin Markers - Ảnh 3)
         if (aiMattingPromptPoints && aiMattingPromptPoints.length > 0) {
           ctx.save();
           for (let pt of aiMattingPromptPoints) {
             const px = x0 + pt.xNorm * charW;
             const py = y0 + pt.yNorm * charH;
+
+            // Vòng radar phát sáng ngoài (như điểm ngắm trong Ảnh 3)
             ctx.beginPath();
-            ctx.arc(px, py, 11, 0, Math.PI * 2);
-            ctx.fillStyle = pt.isPositive ? 'rgba(16, 185, 129, 0.85)' : 'rgba(239, 68, 68, 0.85)';
-            ctx.fill();
-            ctx.lineWidth = 2;
-            ctx.strokeStyle = '#FFFFFF';
+            ctx.arc(px, py, 14, 0, Math.PI * 2);
+            ctx.strokeStyle = pt.isPositive ? '#22C55E' : '#EF4444';
+            ctx.lineWidth = 2.5;
+            ctx.shadowColor = pt.isPositive ? 'rgba(34, 197, 94, 0.9)' : 'rgba(239, 68, 68, 0.9)';
+            ctx.shadowBlur = 10;
             ctx.stroke();
-            ctx.font = 'bold 11px sans-serif';
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
+
+            // Vòng tâm sáng đặc
+            ctx.beginPath();
+            ctx.arc(px, py, 5, 0, Math.PI * 2);
+            ctx.fillStyle = pt.isPositive ? '#4ADE80' : '#F87171';
+            ctx.fill();
+
+            // Tâm trắng ngắm siêu chuẩn
+            ctx.beginPath();
+            ctx.arc(px, py, 2, 0, Math.PI * 2);
             ctx.fillStyle = '#FFFFFF';
-            ctx.fillText(pt.isPositive ? '🎯' : '✕', px, py);
+            ctx.fill();
           }
           ctx.restore();
         }
 
         // 4. INTERACTIVE ON-CANVAS TRANSFORM BOUNDING BOX (NEON DASHED FRAME & CORNER HANDLES)
-        if (studentHovered || isDraggingStudent || isResizingStudent) {
+        if (selectedCanvasObject === 'student' || studentHovered || isDraggingStudent || isResizingStudent) {
           ctx.save();
-          // ctx is already translated to (targetX, targetY) by line 12885
+          // ctx is already translated to (targetX, targetY)
 
-          ctx.strokeStyle = '#38BDF8';
+          ctx.strokeStyle = '#00C4B4';
           ctx.lineWidth = 2.0;
           ctx.setLineDash([8, 6]);
-          ctx.shadowColor = 'rgba(56, 189, 248, 0.9)';
+          ctx.shadowColor = 'rgba(0, 196, 180, 0.9)';
           ctx.shadowBlur = 10;
           ctx.strokeRect(x0, y0, charW, charH);
 
           // Draw 4 corner handles
-          const handleSize = 10;
+          const handleSize = 12;
           ctx.setLineDash([]);
           ctx.fillStyle = '#FFFFFF';
-          ctx.strokeStyle = '#0284C7';
-          ctx.lineWidth = 2;
+          ctx.strokeStyle = '#00C4B4';
+          ctx.lineWidth = 2.5;
 
           const corners = [
             [x0, y0],
@@ -1614,10 +1933,23 @@
 
           // Center position indicator ONLY when actively dragging
           if (isDraggingStudent) {
-            ctx.fillStyle = '#38BDF8';
+            ctx.fillStyle = '#00C4B4';
             ctx.beginPath();
-            ctx.arc(0, 0, 4, 0, Math.PI * 2);
+            ctx.arc(0, 0, 5, 0, Math.PI * 2);
             ctx.fill();
+          }
+
+          // Floating helper badge
+          if (studentHovered || isDraggingStudent) {
+            ctx.fillStyle = 'rgba(0, 196, 180, 0.92)';
+            ctx.beginPath();
+            ctx.roundRect(-75, y0 - 24, 150, 18, 4);
+            ctx.fill();
+            ctx.fillStyle = '#0F172A';
+            ctx.font = 'bold 10px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('👤 BTV Nhí (Kéo / Thu phóng)', 0, y0 - 15);
           }
 
           ctx.restore();

@@ -332,6 +332,47 @@
     let elValStudentPosY = null;
     let elSliderStudentScale = null;
     let elValStudentScale = null;
+    let studentSliderRafPending = false;
+    let elWizStudentPosX = null, elValWizStudentPosX = null;
+    let elWizStudentPosY = null, elValWizStudentPosY = null;
+    let elWizStudentScale = null, elValWizStudentScale = null;
+
+    function scheduleStudentSliderSync() {
+      if (studentSliderRafPending) return;
+      studentSliderRafPending = true;
+      requestAnimationFrame(() => {
+        studentSliderRafPending = false;
+        if (!elSliderStudentPosX) {
+          elSliderStudentPosX = document.getElementById('sliderStudentPosX');
+          elValStudentPosX = document.getElementById('valStudentPosX');
+          elSliderStudentPosY = document.getElementById('sliderStudentPosY');
+          elValStudentPosY = document.getElementById('valStudentPosY');
+          elSliderStudentScale = document.getElementById('sliderStudentScale');
+          elValStudentScale = document.getElementById('valStudentScale');
+          elWizStudentPosX = document.getElementById('sliderWizStudentPosX');
+          elValWizStudentPosX = document.getElementById('valWizStudentPosX');
+          elWizStudentPosY = document.getElementById('sliderWizStudentPosY');
+          elValWizStudentPosY = document.getElementById('valWizStudentPosY');
+          elWizStudentScale = document.getElementById('sliderWizStudentScale');
+          elValWizStudentScale = document.getElementById('valWizStudentScale');
+        }
+
+        if (elSliderStudentPosX) elSliderStudentPosX.value = studentPosX;
+        if (elValStudentPosX) elValStudentPosX.textContent = `${studentPosX}px`;
+        if (elSliderStudentPosY) elSliderStudentPosY.value = studentPosY;
+        if (elValStudentPosY) elValStudentPosY.textContent = `${studentPosY}px`;
+        if (elSliderStudentScale) elSliderStudentScale.value = Math.round(studentScale * 100);
+        if (elValStudentScale) elValStudentScale.textContent = `${Math.round(studentScale * 100)}%`;
+
+        if (elWizStudentPosX) elWizStudentPosX.value = studentPosX;
+        if (elValWizStudentPosX) elValWizStudentPosX.textContent = `${studentPosX}px`;
+        if (elWizStudentPosY) elWizStudentPosY.value = studentPosY;
+        if (elValWizStudentPosY) elValWizStudentPosY.textContent = `${studentPosY}px`;
+        if (elWizStudentScale) elWizStudentScale.value = Math.round(studentScale * 100);
+        if (elValWizStudentScale) elValWizStudentScale.textContent = `${Math.round(studentScale * 100)}%`;
+      });
+    }
+
 
     function handleCanvasPointerMove(clientX, clientY) {
       const rect = canvas.getBoundingClientRect();
@@ -405,29 +446,26 @@
 
       // 2. Handle Student Character Dragging
       if (isDraggingStudent) {
+        if (selectedAspectRatio === '9:16') {
+          const dx = mouseX - studentDragStartX;
+          const dy = mouseY - studentDragStartY;
+          studentPosX = Math.max(560, Math.min(1360, studentPosX + dx));
+          studentPosY = Math.max(240, Math.min(1040, studentPosY + dy));
+          studentDragStartX = mouseX;
+          studentDragStartY = mouseY;
+          scheduleStudentSliderSync();
+          return true;
+        }
         const curTargetX = mouseX - studentDragOffsetX;
         const curTargetY = mouseY - studentDragOffsetY;
 
-        studentPosX = (selectedAspectRatio === '9:16') ? Math.round(curTargetX * (1920 / 1080)) : Math.round(curTargetX);
-        studentPosY = (selectedAspectRatio === '9:16') ? Math.round(curTargetY * (1080 / 1920)) : Math.round(curTargetY);
+        studentPosX = Math.round(curTargetX);
+        studentPosY = Math.round(curTargetY);
 
         studentPosX = Math.max(100, Math.min(1820, studentPosX));
         studentPosY = Math.max(100, Math.min(1150, studentPosY));
 
-        if (!elSliderStudentPosX) {
-          elSliderStudentPosX = document.getElementById('sliderStudentPosX');
-          elValStudentPosX = document.getElementById('valStudentPosX');
-          elSliderStudentPosY = document.getElementById('sliderStudentPosY');
-          elValStudentPosY = document.getElementById('valStudentPosY');
-          elSliderStudentScale = document.getElementById('sliderStudentScale');
-          elValStudentScale = document.getElementById('valStudentScale');
-        }
-
-        if (elSliderStudentPosX) elSliderStudentPosX.value = studentPosX;
-        if (elValStudentPosX) elValStudentPosX.textContent = `${studentPosX}px`;
-        if (elSliderStudentPosY) elSliderStudentPosY.value = studentPosY;
-        if (elValStudentPosY) elValStudentPosY.textContent = `${studentPosY}px`;
-
+        scheduleStudentSliderSync();
         return true;
       }
 
@@ -438,14 +476,7 @@
           const curDist = Math.hypot(mouseX - charBounds.centerX, mouseY - charBounds.centerY);
           const ratio = curDist / Math.max(20, studentInitialDist);
           studentScale = Math.max(0.4, Math.min(2.0, Math.round(studentInitialScale * ratio * 50) / 50));
-
-          if (!elSliderStudentScale) {
-            elSliderStudentScale = document.getElementById('sliderStudentScale');
-            elValStudentScale = document.getElementById('valStudentScale');
-          }
-
-          if (elSliderStudentScale) elSliderStudentScale.value = Math.round(studentScale * 100);
-          if (elValStudentScale) elValStudentScale.textContent = `${Math.round(studentScale * 100)}%`;
+          scheduleStudentSliderSync();
         }
         return true;
       }
@@ -497,7 +528,7 @@
       }
 
       // 5. Hover detection on TV Screen (Canva / CapCut Magic Move)
-      if (window.currentTvScreenBounds && showTvScreen && !isDraggingStudent && !isResizingStudent) {
+      if (window.currentTvScreenBounds && (typeof showTvScreen === 'undefined' || showTvScreen) && !isDraggingStudent && !isResizingStudent) {
         const tvB = window.currentTvScreenBounds;
         const cornerSize = 18;
         const tvCorners = [
@@ -594,45 +625,7 @@
         }
       }
 
-      // 0.5 Check TV Corner Resizing & TV Dragging (Canva / CapCut Magic Transform)
-      if (window.currentTvScreenBounds && showTvScreen && aiMattingTool !== 'brush_keep' && aiMattingTool !== 'brush_remove') {
-        const tvB = window.currentTvScreenBounds;
-        const cornerSize = 22;
-        const tvCorners = [
-          [tvB.x, tvB.y],
-          [tvB.x + tvB.w, tvB.y],
-          [tvB.x + tvB.w, tvB.y + tvB.h],
-          [tvB.x, tvB.y + tvB.h]
-        ];
-        for (let i = 0; i < tvCorners.length; i++) {
-          const [cx, cy] = tvCorners[i];
-          if (Math.abs(mouseX - cx) <= cornerSize && Math.abs(mouseY - cy) <= cornerSize) {
-            isResizingTv = true;
-            tvResizeCorner = i;
-            tvInitialScale = (typeof tvCustomScale === 'number') ? tvCustomScale : 1.0;
-            tvInitialDist = Math.hypot(mouseX - tvB.centerX, mouseY - tvB.centerY);
-            selectedCanvasObject = 'tv';
-            return true;
-          }
-        }
-
-        // Check TV body click
-        if (mouseX >= tvB.x && mouseX <= tvB.x + tvB.w && mouseY >= tvB.y && mouseY <= tvB.y + tvB.h) {
-          const studentBox = getStudentCharacterScreenBounds();
-          const isOverStudent = studentBox && (mouseX >= studentBox.x && mouseX <= studentBox.x + studentBox.w && mouseY >= studentBox.y && mouseY <= studentBox.y + studentBox.h);
-          if (!isOverStudent || selectedCanvasObject === 'tv') {
-            isDraggingTv = true;
-            tvDragStartX = mouseX - tvCustomOffsetX;
-            tvDragStartY = mouseY - tvCustomOffsetY;
-            selectedCanvasObject = 'tv';
-            canvas.style.cursor = 'grabbing';
-            try { render(previewCurrentSec); } catch(err) {}
-            return true;
-          }
-        }
-      }
-
-      // Check Student Character Corners and Body
+      // 0.4 Check Student Character Corners and Body (ƯU TIÊN LỚP TRÊN CÙNG: NHÂN VẬT BTV)
       const studentBox = getStudentCharacterScreenBounds();
       if (studentBox) {
         // INTERACTIVE MATTE TOOL: BRUSH KEEP / REMOVE (ƯU TIÊN VẼ TRƯỚC CO GIÃN/DI CHUYỂN)
@@ -689,6 +682,7 @@
             studentResizeCorner = i;
             studentInitialScale = studentScale;
             studentInitialDist = Math.hypot(mouseX - studentBox.centerX, mouseY - studentBox.centerY);
+            selectedCanvasObject = 'student';
             return true;
           }
         }
@@ -697,12 +691,48 @@
         if (mouseX >= studentBox.x && mouseX <= studentBox.x + studentBox.w &&
             mouseY >= studentBox.y && mouseY <= studentBox.y + studentBox.h) {
           isDraggingStudent = true;
+          selectedCanvasObject = 'student';
           canvas.style.cursor = 'grabbing';
           studentDragStartX = mouseX;
           studentDragStartY = mouseY;
           studentDragOffsetX = mouseX - studentBox.centerX;
           studentDragOffsetY = mouseY - studentBox.centerY;
           studentHovered = true;
+          try { render(previewCurrentSec); } catch(err) {}
+          return true;
+        }
+      }
+
+      // 0.5 Check TV Corner Resizing & TV Dragging (Canva / CapCut Magic Transform - NẰM SAU NHÂN VẬT)
+      if (window.currentTvScreenBounds && (typeof showTvScreen === 'undefined' || showTvScreen) && aiMattingTool !== 'brush_keep' && aiMattingTool !== 'brush_remove') {
+        const tvB = window.currentTvScreenBounds;
+        const cornerSize = 22;
+        const tvCorners = [
+          [tvB.x, tvB.y],
+          [tvB.x + tvB.w, tvB.y],
+          [tvB.x + tvB.w, tvB.y + tvB.h],
+          [tvB.x, tvB.y + tvB.h]
+        ];
+        for (let i = 0; i < tvCorners.length; i++) {
+          const [cx, cy] = tvCorners[i];
+          if (Math.abs(mouseX - cx) <= cornerSize && Math.abs(mouseY - cy) <= cornerSize) {
+            isResizingTv = true;
+            tvResizeCorner = i;
+            tvInitialScale = (typeof tvCustomScale === 'number') ? tvCustomScale : 1.0;
+            tvInitialDist = Math.hypot(mouseX - tvB.centerX, mouseY - tvB.centerY);
+            selectedCanvasObject = 'tv';
+            return true;
+          }
+        }
+
+        // Check TV body click (Chỉ kéo TV khi không bấm trúng học viên)
+        if (mouseX >= tvB.x && mouseX <= tvB.x + tvB.w && mouseY >= tvB.y && mouseY <= tvB.y + tvB.h) {
+          isDraggingTv = true;
+          tvDragStartX = mouseX - tvCustomOffsetX;
+          tvDragStartY = mouseY - tvCustomOffsetY;
+          selectedCanvasObject = 'tv';
+          canvas.style.cursor = 'grabbing';
+          try { render(previewCurrentSec); } catch(err) {}
           return true;
         }
       }
@@ -712,12 +742,21 @@
         if (mouseX >= currentSubBox.x && mouseX <= currentSubBox.x + currentSubBox.w &&
             mouseY >= currentSubBox.y && mouseY <= currentSubBox.y + currentSubBox.h) {
           isDraggingSubtitle = true;
+          selectedCanvasObject = 'subtitle';
           canvas.style.cursor = 'grabbing';
           subDragStartX = mouseX - currentSubBox.x;
           subDragStartY = mouseY - currentSubBox.y;
+          try { render(previewCurrentSec); } catch(err) {}
           return true;
         }
       }
+
+      // Click ra ngoài khoảng trống: Bỏ chọn vật thể (Deselect)
+      if (selectedCanvasObject) {
+        selectedCanvasObject = null;
+        try { render(previewCurrentSec); } catch(err) {}
+      }
+
       return false;
     }
 
@@ -731,30 +770,36 @@
       if (isDraggingStudent) {
         isDraggingStudent = false;
         pushUndoState('Di chuyển nhân vật BTV');
+        if (typeof debounceAutoSaveProject === 'function') debounceAutoSaveProject();
         didAct = true;
       }
       if (isResizingStudent) {
         isResizingStudent = false;
         pushUndoState('Co giãn kích thước nhân vật BTV');
+        if (typeof debounceAutoSaveProject === 'function') debounceAutoSaveProject();
         didAct = true;
       }
       if (isDraggingTv) {
         isDraggingTv = false;
         pushUndoState('Di chuyển màn hình TV');
+        if (typeof debounceAutoSaveProject === 'function') debounceAutoSaveProject();
         didAct = true;
       }
       if (isResizingTv) {
         isResizingTv = false;
         pushUndoState('Co giãn kích thước TV');
+        if (typeof debounceAutoSaveProject === 'function') debounceAutoSaveProject();
         didAct = true;
       }
       if (isDraggingSubtitle) {
         isDraggingSubtitle = false;
         pushUndoState('Di chuyển vị trí phụ đề');
+        if (typeof debounceAutoSaveProject === 'function') debounceAutoSaveProject();
         didAct = true;
       }
       if (didAct) {
         canvas.style.cursor = 'default';
+        try { render(previewCurrentSec); } catch(err) {}
       }
     }
 
@@ -781,7 +826,7 @@
     // Dragging continues smoothly even when mouse rapidly leaves canvas bounds
     window.addEventListener('mousemove', (e) => {
       if (isDraggingStudent || isResizingStudent || isDraggingSubtitle || isPaintingMatteBrush || isDraggingTv || isResizingTv) {
-        handleCanvasPointerMove(e.clientX, e.clientY);
+        if (handleCanvasPointerMove(e.clientX, e.clientY)) requestPreviewRender();
       }
     }, { passive: true });
 
@@ -815,6 +860,12 @@
     });
 
     window.addEventListener('mouseup', handleCanvasPointerUp);
+    window.handleCanvasPointerDown = handleCanvasPointerDown;
+    window.handleCanvasPointerMove = handleCanvasPointerMove;
+    window.handleCanvasPointerUp = handleCanvasPointerUp;
+    window.getSelectedCanvasObject = () => selectedCanvasObject;
+    window.getIsDraggingStudent = () => isDraggingStudent;
+    window.getStudentPos = () => ({ x: studentPosX, y: studentPosY });
 
     // Touch event listeners for Canvas on mobile devices
     canvas.addEventListener('touchstart', (e) => {
@@ -827,7 +878,7 @@
     window.addEventListener('touchmove', (e) => {
       if (isDraggingStudent || isResizingStudent || isDraggingSubtitle || isPaintingMatteBrush) {
         if (e.touches && e.touches.length > 0) {
-          handleCanvasPointerMove(e.touches[0].clientX, e.touches[0].clientY);
+          if (handleCanvasPointerMove(e.touches[0].clientX, e.touches[0].clientY)) requestPreviewRender();
           if (e.cancelable) e.preventDefault();
         }
       }
@@ -1250,6 +1301,96 @@
     }
 
 
+        // ----------------------------------------------------
+    // DYNAMIC BROADCAST TV STANDBY GRAPHIC (NEVER LEAVES TV BLANK/BLACK)
+    // ----------------------------------------------------
+    function drawDynamicTvStandby(ctx, tvX, tvY, tvW, tvH, timeSec) {
+      ctx.save();
+      ctx.beginPath();
+      const clipRad = (typeof tvBorderRadius === 'number') ? Math.max(0, tvBorderRadius - 2) : 12;
+      ctx.roundRect(tvX + 3, tvY + 3, tvW - 6, tvH - 6, clipRad);
+      ctx.clip();
+
+      // 1. Deep broadcast navy background gradient
+      const bgGrad = ctx.createLinearGradient(tvX, tvY, tvX + tvW, tvY + tvH);
+      bgGrad.addColorStop(0, '#060D1E');
+      bgGrad.addColorStop(0.5, '#0E1E38');
+      bgGrad.addColorStop(1, '#081326');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(tvX, tvY, tvW, tvH);
+
+      // 2. Futuristic cyber scanning grid
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.08)';
+      ctx.lineWidth = 1;
+      const gridSize = 42;
+      for (let x = tvX; x < tvX + tvW; x += gridSize) {
+        ctx.beginPath();
+        ctx.moveTo(x, tvY);
+        ctx.lineTo(x, tvY + tvH);
+        ctx.stroke();
+      }
+      for (let y = tvY; y < tvY + tvH; y += gridSize) {
+        ctx.beginPath();
+        ctx.moveTo(tvX, y);
+        ctx.lineTo(tvX + tvW, y);
+        ctx.stroke();
+      }
+
+      // 3. Dynamic sweep scanline
+      const scanY = tvY + ((timeSec * 140) % tvH);
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.16)';
+      ctx.fillRect(tvX, scanY, tvW, 2.5);
+
+      // 4. Breaking News Badge
+      const topBadgeY = tvY + Math.round(tvH * 0.16);
+      const badgeW = 290;
+      const badgeH = 34;
+      ctx.fillStyle = 'rgba(239, 68, 68, 0.95)';
+      ctx.beginPath();
+      ctx.roundRect(tvX + (tvW - badgeW) / 2, topBadgeY, badgeW, badgeH, 6);
+      ctx.fill();
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = '900 13px "Be Vietnam Pro", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const blinkDot = Math.floor(timeSec * 2.5) % 2 === 0 ? '🔴' : '⭕';
+      ctx.fillText(`${blinkDot} TALK11 NEWS SPECIAL REPORT`, tvX + tvW / 2, topBadgeY + badgeH / 2);
+
+      // 5. Center Topic Title
+      const topicEl = document.getElementById('wizVideoTopic') || document.getElementById('inputVideoTopic');
+      const topicText = ((topicEl ? topicEl.value : '') || 'BẢN TIN ĐẶC BIỆT').toUpperCase();
+      ctx.fillStyle = '#FFB703';
+      ctx.font = '900 28px "Be Vietnam Pro", sans-serif';
+      ctx.shadowColor = 'rgba(255, 183, 3, 0.6)';
+      ctx.shadowBlur = 12;
+      ctx.fillText(topicText, tvX + tvW / 2, tvY + tvH * 0.44);
+      ctx.shadowBlur = 0;
+
+      // 6. Sub-headline
+      const titleEl = document.getElementById('wizVideoTitle') || document.getElementById('inputHeadline');
+      const titleText = (titleEl ? titleEl.value : '') || 'HÀNH TRÌNH VỀ QUÁ KHỨ – DI SẢN CHO TƯƠNG LAI';
+      ctx.fillStyle = '#E2E8F0';
+      ctx.font = '700 16px "Be Vietnam Pro", sans-serif';
+      ctx.fillText(titleText, tvX + tvW / 2, tvY + tvH * 0.55);
+
+      // 7. Dynamic Audio Equalizer Bars (Soundwave animation)
+      const numBars = 36;
+      const barBaseY = tvY + tvH * 0.86;
+      const totalBarsW = tvW - 120;
+      const barW = Math.floor(totalBarsW / numBars) - 4;
+      const startX = tvX + 60;
+      for (let i = 0; i < numBars; i++) {
+        const barH = Math.sin(timeSec * 6 + i * 0.45) * 20 + Math.cos(timeSec * 3.5 + i * 0.28) * 14 + 36;
+        const barGrad = ctx.createLinearGradient(0, barBaseY, 0, barBaseY - barH);
+        barGrad.addColorStop(0, '#00C4B4');
+        barGrad.addColorStop(1, '#38BDF8');
+        ctx.fillStyle = barGrad;
+        ctx.fillRect(startX + i * (barW + 4), barBaseY - barH, barW, barH);
+      }
+
+      ctx.restore();
+    }
+
     // ----------------------------------------------------
     // TV SCREEN MEDIA RENDERING
     // ----------------------------------------------------
@@ -1278,14 +1419,18 @@
 
       if (!activeItem) return;
 
-      // Highlight active card in sidebar
-      mediaSlots.forEach((it, idx) => {
-        const c = document.getElementById(`media_card_${it.id}`);
-        if (c) {
-          if (idx === activeIdx) c.classList.add('active-now');
-          else c.classList.remove('active-now');
-        }
-      });
+      // Highlight active card in sidebar (Cached to avoid DOM layout thrashing)
+      if (typeof lastHighlightedMediaCardIdx === 'undefined') var lastHighlightedMediaCardIdx = -999;
+      if (lastHighlightedMediaCardIdx !== activeIdx) {
+        lastHighlightedMediaCardIdx = activeIdx;
+        mediaSlots.forEach((it, idx) => {
+          const c = document.getElementById(`media_card_${it.id}`);
+          if (c) {
+            if (idx === activeIdx) c.classList.add('active-now');
+            else c.classList.remove('active-now');
+          }
+        });
+      }
 
       const startSec = activeItem.startSec;
       const endSec = activeItem.endSec;
@@ -1320,8 +1465,16 @@
 
       const effectType = activeItem.effect || selectedTvTransitionFx || 'combo_zoom_flash';
 
-      if (elapsed < transDuration) {
-        const progress = elapsed / transDuration;
+      const isPlaybackActive = (typeof isTimelinePlaying !== 'undefined' && isTimelinePlaying) || (typeof isRecording !== 'undefined' && isRecording);
+      if (!isPlaybackActive) {
+        // Khi tạm dừng hoặc xem trước tĩnh: Luôn hiển thị hình ảnh 100% rõ nét, không bị đen/mờ
+        scale = 1.0;
+        alpha = 1.0;
+        offsetX = 0;
+        offsetY = 0;
+        rotateAngle = 0;
+      } else if (elapsed < transDuration) {
+        const progress = Math.max(0.1, elapsed / transDuration);
         if (effectType === 'combo_zoom_flash') {
           // CapCut Hot: Combo 3D Zoom In Punch + High-Energy Flash Burst + Dynamic Tilt Settle
           const easeCombo = (t) => 1 - Math.pow(1 - t, 3);
@@ -1393,9 +1546,19 @@
           alpha = progress;
         }
       } else {
-        scale = 1.0 + Math.sin(timeSec * 0.4) * 0.03 * tvMotionIntensity;
-        offsetX = Math.cos(timeSec * 0.35) * 8 * tvMotionIntensity;
-        offsetY = Math.sin(timeSec * 0.3) * 5 * tvMotionIntensity;
+        const isMotionExplicitlyOn = (typeof window.is3DMotionEnabled !== 'undefined' && !!window.is3DMotionEnabled) &&
+                                     (typeof cameraAnglePreset !== 'undefined' && cameraAnglePreset !== 'static') &&
+                                     tvMotionIntensity > 0;
+        const isStaticTv = !isMotionExplicitlyOn;
+        if (isStaticTv) {
+          scale = 1.0;
+          offsetX = 0;
+          offsetY = 0;
+        } else {
+          scale = 1.0 + Math.sin(timeSec * 0.4) * 0.03 * tvMotionIntensity;
+          offsetX = Math.cos(timeSec * 0.35) * 8 * tvMotionIntensity;
+          offsetY = Math.sin(timeSec * 0.3) * 5 * tvMotionIntensity;
+        }
       }
 
       // Draw media
@@ -1520,6 +1683,17 @@
         });
       }
 
+      const selectBannerScale = document.getElementById('selectBannerScale');
+      if (selectBannerScale) {
+        selectBannerScale.value = String(selectedBannerScale);
+        selectBannerScale.addEventListener('change', () => {
+          selectedBannerScale = parseFloat(selectBannerScale.value) || 1.35;
+          window.selectedBannerScale = selectedBannerScale;
+          try { render(previewCurrentSec); } catch (e) {}
+          showToast(`✓ Đã đổi cỡ thanh tiêu đề: ${Math.round(selectedBannerScale * 100)}%!`);
+        });
+      }
+
       if (chkShowEqualizer) {
         chkShowEqualizer.addEventListener('change', () => {
           showEqualizer = chkShowEqualizer.checked;
@@ -1538,30 +1712,10 @@
 
       selectStudioTheme.addEventListener('change', () => {
         selectedStudioTheme = selectStudioTheme.value;
-        if (selectedStudioTheme === 'talk11_talkshow') {
-          if (studioThemeHint) {
-            studioThemeHint.innerHTML = '💡 Talkshow Solo chính diện: Bàn trung tâm cận cảnh 1 vị trí MC/Host, micro podcast & tablet, logo Talk11 sáng rực, không gian talkshow chuyên nghiệp.';
-          }
-          if (secWallScreens) secWallScreens.style.display = 'none';
-        } else if (selectedStudioTheme === 'talk11_classroom') {
-          if (studioThemeHint) {
-            studioThemeHint.innerHTML = '💡 Giao diện Google Meet ghim màn hình: 1 khung chiếu bài giảng to chuẩn 16:9, 1 khung webcam nhỏ cho BTV nhí phát biểu bên phải.';
-          }
-          if (secWallScreens) secWallScreens.style.display = 'none';
-        } else if (selectedStudioTheme === 'talk11_livestream') {
-          if (studioThemeHint) {
-            studioThemeHint.innerHTML = '💡 Khung Livestream Talk11 Student News chính diện: Nền phòng stream thật màu cam sáng & trắng, kệ kỷ niệm chương bên phải, khung video 16:9 sắc nét bên trái.';
-          }
-          if (secWallScreens) secWallScreens.style.display = 'none';
-        } else if (selectedStudioTheme === 'white_orange_anchor') {
-          if (studioThemeHint) {
-            studioThemeHint.innerHTML = '💡 Góc quay trực diện thẳng mặt: 1 bên Bàn Dẫn BTV Thời Sự, 1 bên Màn Hình TV 16:9 chiếu slide/video, màu cam sáng và trắng thanh lịch.';
-          }
+        if (studioThemeHint) studioThemeHint.innerHTML = '';
+        if (selectedStudioTheme === 'talk11_talkshow' || selectedStudioTheme === 'talk11_classroom' || selectedStudioTheme === 'talk11_livestream' || selectedStudioTheme === 'white_orange_anchor') {
           if (secWallScreens) secWallScreens.style.display = 'none';
         } else {
-          if (studioThemeHint) {
-            studioThemeHint.innerHTML = '💡 Góc quay 3D vòm hầm tương lai, màn hình LED nhận diện chương trình & sóng âm nhấp nháy 2 bên tường.';
-          }
           if (secWallScreens) secWallScreens.style.display = 'block';
         }
         render(previewCurrentSec);
@@ -1783,14 +1937,18 @@
         }
       }
 
-      // Highlight in sidebar
-      subtitlesList.forEach((s, i) => {
-        const c = document.getElementById(`sub_card_${s.id}`);
-        if (c) {
-          if (i === activeSubIdx) c.classList.add('active-now');
-          else c.classList.remove('active-now');
-        }
-      });
+      // Highlight in sidebar (Cached to avoid DOM layout thrashing)
+      if (typeof lastHighlightedSubCardIdx === 'undefined') var lastHighlightedSubCardIdx = -999;
+      if (lastHighlightedSubCardIdx !== activeSubIdx) {
+        lastHighlightedSubCardIdx = activeSubIdx;
+        subtitlesList.forEach((s, i) => {
+          const c = document.getElementById(`sub_card_${s.id}`);
+          if (c) {
+            if (i === activeSubIdx) c.classList.add('active-now');
+            else c.classList.remove('active-now');
+          }
+        });
+      }
 
       if (!currentSub) {
         currentSubBox = null;
@@ -2038,9 +2196,298 @@
     }
 
     // ----------------------------------------------------
+    // TALK11 STUDENT NEWS 9:16 VERTICAL STUDIO RENDERER
+    // Chuẩn Talk11 Student News (Khung trên: Slide hình ảnh • Khung dưới: Video học viên • Nền hoàn chỉnh 9x16)
+    // ----------------------------------------------------
+    function renderVertical9x16(ctx, w, h, timeSec) {
+      window.currentTvScreenBounds = null; // Tắt hoàn toàn 3D TV gizmo trong chế độ dọc 9:16
+      window.currentStudentScreenBounds = { x: 50, y: 1025, w: 981, h: 561, centerX: 540, centerY: 1305 };
+
+      // 1. Base Studio Background
+      const bgGrad = ctx.createLinearGradient(0, 0, 0, h);
+      bgGrad.addColorStop(0, '#0F172A');
+      bgGrad.addColorStop(0.5, '#0B0F19');
+      bgGrad.addColorStop(1, '#050811');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, w, h);
+
+      if (customStudioBgImg && (customStudioBgImg._loaded || (customStudioBgImg.complete && customStudioBgImg.naturalWidth > 0))) {
+        ctx.save();
+        ctx.filter = 'blur(10px) brightness(0.6)';
+        ctx.drawImage(customStudioBgImg, 0, 0, w, h);
+        ctx.restore();
+      }
+
+      // 2. KHUNG TRÊN (Upper Frame: Slide / Hình ảnh minh họa bài nói)
+      // Tọa độ cửa sổ: x = 50, y = 280, w = 981, h = 561 (Lỗ trong suốt: x=60..1019, y=290..829 -> tỷ lệ chuẩn 16:9 960x540)
+      // Quy chuẩn: "ảnh ở khung trên, không cần thêm tv vào khung trên nữa mà cho thẳng ảnh vào luôn" - "không cần bo viền"
+      const upperX = 50;
+      const upperY = 280;
+      const upperW = 981;
+      const upperH = 561;
+
+      let activeSlide = null;
+      let activeSlideIdx = -1;
+      for (let i = 0; i < mediaSlots.length; i++) {
+        const it = mediaSlots[i];
+        if (timeSec >= it.startSec && timeSec < it.endSec) {
+          activeSlide = it;
+          activeSlideIdx = i;
+          break;
+        }
+      }
+      if (!activeSlide && mediaSlots.length > 0) {
+        if (timeSec < mediaSlots[0].startSec) {
+          activeSlide = mediaSlots[0];
+          activeSlideIdx = 0;
+        } else {
+          activeSlide = mediaSlots[mediaSlots.length - 1];
+          activeSlideIdx = mediaSlots.length - 1;
+        }
+      }
+
+      if (activeSlide && activeSlide.mediaElement) {
+        const el = activeSlide.mediaElement;
+        if (activeSlide.mediaType === 'video') {
+          const vid = el;
+          if (isTimelinePlaying || isRecording) {
+            if (vid.paused) {
+              vid.muted = true;
+              vid.playsInline = true;
+              vid.loop = true;
+              vid.play().catch(() => {});
+            }
+          } else {
+            if (!vid.paused) vid.pause();
+            const slotOffset = Math.max(0, timeSec - activeSlide.startSec);
+            const targetVidT = slotOffset % (vid.duration || 10);
+            if (Math.abs(vid.currentTime - targetVidT) > 0.4) {
+              try { vid.currentTime = targetVidT; } catch(eVid) {}
+            }
+          }
+        }
+        drawCoverMedia(ctx, el, upperX, upperY, upperW, upperH);
+      } else {
+        // Fallback chủ đề thời sự khi chưa thêm slide
+        const fallbackTopic = imgTopicBreaking || imgDocReport || imgHistoryGold || imgStudioCyber;
+        if (fallbackTopic && (fallbackTopic._loaded || (fallbackTopic.complete && fallbackTopic.naturalWidth > 0))) {
+          drawCoverMedia(ctx, fallbackTopic, upperX, upperY, upperW, upperH);
+        } else {
+          ctx.save();
+          const slideGrad = ctx.createLinearGradient(upperX, upperY, upperX + upperW, upperY + upperH);
+          slideGrad.addColorStop(0, '#1E293B');
+          slideGrad.addColorStop(1, '#0F172A');
+          ctx.fillStyle = slideGrad;
+          ctx.fillRect(upperX, upperY, upperW, upperH);
+          ctx.fillStyle = '#FF6B00';
+          ctx.font = `900 24px "${currentSelectedFont}", "Be Vietnam Pro", sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          drawDynamicTvStandby(ctx, upperX, upperY, upperW, upperH, timeSec);
+          ctx.restore();
+        }
+      }
+
+      // 3. KHUNG DƯỚI (Lower Frame: Video học viên thời sự)
+      // Tọa độ cửa sổ: x = 50, y = 1025, w = 981, h = 561 (Lỗ trong suốt: x=60..1019, y=1035..1574 -> tỷ lệ chuẩn 16:9 960x540)
+      // Quy chuẩn: "chỉ cần đưa video của bé xuống cuối cùng là được. và video của bé sẽ nằm ở khung dưới" - "không cần bo viền"
+      const lowerX = 50;
+      const lowerY = 1025;
+      const lowerW = 981;
+      const lowerH = 561;
+      const stOffX = (typeof studentPosX === 'number') ? (studentPosX - 960) : 0;
+      const stOffY = (typeof studentPosY === 'number') ? (studentPosY - 640) : 0;
+      const stScale = (typeof studentScale === 'number') ? studentScale : 1.0;
+
+      if (enableStudentVideo && studentVideoElem) {
+        if (studentVideoElem.readyState >= 2 || (studentVideoElem.complete && studentVideoElem.naturalWidth > 0)) {
+          if (studentChromaEnabled && studentChromaMode !== 'room') {
+            let processedCanvas = null;
+            if (window.studentCustomCutoutImg && (window.studentCustomCutoutImg._loaded || (window.studentCustomCutoutImg.complete && window.studentCustomCutoutImg.naturalWidth > 0))) {
+              processedCanvas = window.studentCustomCutoutImg;
+            } else if (!studentVideoElem.seeking) {
+              processedCanvas = processStudentChromaKey();
+            }
+            if (!processedCanvas && hasValidStudentCachedFrame && lastValidStudentFrameCanvas.width > 0) {
+              processedCanvas = lastValidStudentFrameCanvas;
+            }
+            if (processedCanvas) {
+              // Nền trường quay ảo sau lưng nhân vật trong khung dưới
+              if (imgStudioCyber && (imgStudioCyber._loaded || (imgStudioCyber.complete && imgStudioCyber.naturalWidth > 0))) {
+                drawCoverMedia(ctx, imgStudioCyber, lowerX, lowerY, lowerW, lowerH);
+              } else {
+                ctx.fillStyle = '#1A1D24';
+                ctx.fillRect(lowerX, lowerY, lowerW, lowerH);
+              }
+              drawCoverMedia(ctx, processedCanvas, lowerX, lowerY, lowerW, lowerH, stScale, stOffX, stOffY);
+            } else {
+              drawCoverMedia(ctx, studentVideoElem, lowerX, lowerY, lowerW, lowerH, stScale, stOffX, stOffY);
+            }
+          } else {
+            // Chế độ video mộc / phòng thật: Phát trực tiếp vào khung dưới
+            drawCoverMedia(ctx, studentVideoElem, lowerX, lowerY, lowerW, lowerH, stScale, stOffX, stOffY);
+          }
+        }
+      } else {
+        ctx.save();
+        const stGrad = ctx.createLinearGradient(lowerX, lowerY, lowerX + lowerW, lowerY + lowerH);
+        stGrad.addColorStop(0, '#111827');
+        stGrad.addColorStop(1, '#1F2937');
+        ctx.fillStyle = stGrad;
+        ctx.fillRect(lowerX, lowerY, lowerW, lowerH);
+        ctx.fillStyle = '#FF6B00';
+        ctx.font = `900 24px "${currentSelectedFont}", "Be Vietnam Pro", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('📹 VIDEO BTV NHÍ (KHUNG DƯỚI)', lowerX + lowerW / 2, lowerY + lowerH / 2 - 16);
+        ctx.font = `700 16px "${currentSelectedFont}", "Be Vietnam Pro", sans-serif`;
+        ctx.fillStyle = '#94A3B8';
+        ctx.fillText('(Tải lên video của bé để bắt đầu)', lowerX + lowerW / 2, lowerY + lowerH / 2 + 18);
+        ctx.restore();
+      }
+
+      // 4. LỚP KHUNG HOÀN CHỈNH 9:16 (Master Overlay Frame - TALK11 Student News)
+      // Che toàn bộ mép viền, tạo viền cam sắc nét, header TALK11, thanh phân cách giữa và chân khung
+      if (imgVerticalFrame9x16 && (imgVerticalFrame9x16._loaded || (imgVerticalFrame9x16.complete && imgVerticalFrame9x16.naturalWidth > 0))) {
+        ctx.drawImage(imgVerticalFrame9x16, 0, 0, w, h);
+      }
+
+      // 5. TIÊU ĐỀ BÀI NÓI / CHỦ ĐỀ THỜI SỰ (Thanh phân cách giữa y ~ 928)
+      const effectiveVideoTitle = (document.getElementById('inputVideoTitle')?.value || 
+                                   document.getElementById('wizVideoTopic')?.value || 
+                                   document.getElementById('inputInspectorTopicTitle')?.value || '').trim();
+      if (effectiveVideoTitle) {
+        ctx.save();
+        ctx.font = `900 20px "${currentSelectedFont}", "Be Vietnam Pro", sans-serif`;
+        ctx.fillStyle = '#FFB703';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.85)';
+        ctx.shadowBlur = 6;
+        let titleStr = effectiveVideoTitle.toUpperCase();
+        while (ctx.measureText(titleStr).width > 480 && titleStr.length > 5) {
+          titleStr = titleStr.substring(0, titleStr.length - 2) + '…';
+        }
+        ctx.fillText(titleStr, 420, 928);
+        ctx.restore();
+      }
+
+      // 6. THANH PHỤ ĐỀ (Subtitle Bar: y = 1615..1778, tâm y ~ 1696)
+      if (showSubtitles) {
+        let currentSub = null;
+        for (let i = 0; i < subtitlesList.length; i++) {
+          const s = subtitlesList[i];
+          if (!s.hidden && timeSec >= s.startSec && timeSec < s.endSec && s.text && s.text.trim()) {
+            currentSub = s;
+            break;
+          }
+        }
+        if (currentSub) {
+          const subText = currentSub.text.trim();
+          ctx.save();
+          let fontSize = 34;
+          ctx.font = `900 ${fontSize}px "${currentSelectedFont}", "Be Vietnam Pro", sans-serif`;
+          let textW = ctx.measureText(subText).width;
+          const maxSubW = 880;
+          if (textW > maxSubW) {
+            fontSize = Math.max(20, Math.floor(fontSize * (maxSubW / textW)));
+            ctx.font = `900 ${fontSize}px "${currentSelectedFont}", "Be Vietnam Pro", sans-serif`;
+          }
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          const subCenterX = w / 2;
+          const subCenterY = 1696;
+
+          ctx.shadowColor = 'rgba(0, 0, 0, 0.95)';
+          ctx.shadowBlur = 10;
+          ctx.strokeStyle = '#000000';
+          ctx.lineWidth = 4;
+          ctx.strokeText(subText, subCenterX, subCenterY);
+
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillText(subText, subCenterX, subCenterY);
+          ctx.restore();
+        }
+      }
+
+      // 7. GIZMO / SELECTION OUTLINE IN PREVIEW MODE
+      const isExportingRecording = (typeof mediaRecorder !== 'undefined' && mediaRecorder && mediaRecorder.state === 'recording');
+      if (!isExportingRecording) {
+        if (selectedCanvasObject === 'student' || studentHovered) {
+          ctx.save();
+          ctx.strokeStyle = '#38BDF8';
+          ctx.lineWidth = 2.0;
+          ctx.setLineDash([6, 4]);
+          ctx.strokeRect(lowerX, lowerY, lowerW, lowerH);
+          ctx.setLineDash([]);
+          ctx.fillStyle = 'rgba(14, 165, 233, 0.92)';
+          ctx.font = '700 12px sans-serif';
+          const tagText = '📹 VIDEO BTV NHÍ (KHUNG DƯỚI)';
+          const tagW = ctx.measureText(tagText).width + 16;
+          ctx.beginPath();
+          if (ctx.roundRect) ctx.roundRect(lowerX + lowerW / 2 - tagW / 2, lowerY - 24, tagW, 20, 4);
+          else ctx.rect(lowerX + lowerW / 2 - tagW / 2, lowerY - 24, tagW, 20);
+          ctx.fill();
+          ctx.fillStyle = '#FFFFFF';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(tagText, lowerX + lowerW / 2, lowerY - 14);
+          ctx.restore();
+        }
+      }
+
+      // 8. BRUSH CURSOR FOR AI MATTING TOOL
+      if (canvasHoverScreenX >= 0 && canvasHoverScreenY >= 0 && (aiMattingTool === 'brush_keep' || aiMattingTool === 'brush_remove')) {
+        ctx.save();
+        const isKeep = (aiMattingTool === 'brush_keep');
+        ctx.strokeStyle = isKeep ? '#10B981' : '#EF4444';
+        ctx.fillStyle = isKeep ? 'rgba(16, 185, 129, 0.15)' : 'rgba(239, 68, 68, 0.15)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.arc(canvasHoverScreenX, canvasHoverScreenY, aiMattingBrushSize * 0.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath();
+        ctx.arc(canvasHoverScreenX, canvasHoverScreenY, 2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    // ----------------------------------------------------
     // MAIN RENDER FUNCTION (ORANGE NEON STUDIO THEME)
 
     function render(timeSecOverride) {
+      const activeElement = document.activeElement;
+      const inputType = activeElement && activeElement.tagName === 'INPUT' ? activeElement.type : '';
+      const isEditingInput = inputType === 'range' || inputType === 'text' || inputType === 'number' ||
+        inputType === 'search' || inputType === 'url' || inputType === 'email' || inputType === 'color' ||
+        (activeElement && (activeElement.tagName === 'TEXTAREA' || activeElement.isContentEditable));
+      const isManipulatingCanvas = isDraggingStudent || isResizingStudent || isDraggingSubtitle ||
+        isPaintingMatteBrush || isDraggingTv || isResizingTv;
+
+      if (!isRecording && (isEditingInput || isManipulatingCanvas)) {
+        requestPreviewRender(timeSecOverride);
+        return;
+      }
+
+      renderNow(timeSecOverride);
+    }
+
+    let previewRenderRequested = false;
+    let requestedPreviewRenderTime = null;
+    function requestPreviewRender(timeSecOverride) {
+      requestedPreviewRenderTime = (typeof timeSecOverride === 'number') ? timeSecOverride : previewCurrentSec;
+      previewRenderRequested = true;
+    }
+    window.requestPreviewRender = requestPreviewRender;
+
+    function renderNow(timeSecOverride) {
+      previewRenderRequested = false;
+      requestedPreviewRenderTime = null;
       const w = canvas.width;
       const h = canvas.height;
       ctx.setTransform(1, 0, 0, 1, 0, 0); // Reset transform matrix to normal 1:1
@@ -2054,11 +2501,11 @@
 
       if (effMode === 'transparent_webm' || (!isExportingRecording && aiMattingPreviewMode === 'checkerboard')) {
         if (!isExportingRecording && aiMattingPreviewMode === 'checkerboard') {
-          // VFX Checkerboard background
+          // VFX Checkerboard background (Chuẩn VFX Photoshop / CapCut / Concat như ảnh 2 & 4)
           const chkSize = 24;
           for (let cy = 0; cy < h; cy += chkSize) {
             for (let cx = 0; cx < w; cx += chkSize) {
-              ctx.fillStyle = ((Math.floor(cx / chkSize) + Math.floor(cy / chkSize)) % 2 === 0) ? '#1E293B' : '#0F172A';
+              ctx.fillStyle = ((Math.floor(cx / chkSize) + Math.floor(cy / chkSize)) % 2 === 0) ? '#CBD5E1' : '#FFFFFF';
               ctx.fillRect(cx, cy, chkSize, chkSize);
             }
           }
@@ -2074,19 +2521,35 @@
       }
       const time = timeSec * 1.2;
 
-      const camDriftIntensity = parseFloat(sliderCamDrift.value) / 100;
-      const tvMotionIntensity = parseFloat(sliderTvMotion.value) / 100;
+      // 100% STATIC BACKGROUND (ĐỨNG IM TUYỆT ĐỐI THEO YÊU CẦU NGƯỜI DÙNG)
+      // Chỉ khi người dùng chủ động tích chọn BẬT 3D và chọn góc quay khác static, và slider > 0 mới cho phép lia máy
+      const isMotionExplicitlyOn = (typeof window.is3DMotionEnabled !== 'undefined' && !!window.is3DMotionEnabled) &&
+                                   (typeof cameraAnglePreset !== 'undefined' && cameraAnglePreset !== 'static') &&
+                                   (parseFloat(sliderCamDrift?.value || 0) > 0 || parseFloat(sliderTvMotion?.value || 0) > 0);
+      const isStaticMode = !isMotionExplicitlyOn;
 
-      // 3D Camera drift motion
-      const camX = Math.sin(time * 0.5) * 14 * camDriftIntensity;
-      const camY = Math.cos(time * 0.4) * 8 * camDriftIntensity;
-      const camZoom = 1.0 + Math.sin(time * 0.25) * 0.015 * camDriftIntensity;
+      const camDriftIntensity = isStaticMode ? 0 : (parseFloat(sliderCamDrift?.value || 0) / 100);
+      const tvMotionIntensity = isStaticMode ? 0 : (parseFloat(sliderTvMotion?.value || 0) / 100);
+
+      // 3D Camera drift motion (100% static in 2D mode - ĐỨNG IM HOÀN TOÀN)
+      const camX = (isStaticMode || camDriftIntensity <= 0) ? 0 : (Math.sin(time * 0.5) * 14 * camDriftIntensity);
+      const camY = (isStaticMode || camDriftIntensity <= 0) ? 0 : (Math.cos(time * 0.4) * 8 * camDriftIntensity);
+      const camZoom = (isStaticMode || camDriftIntensity <= 0) ? 1.0 : (1.0 + Math.sin(time * 0.25) * 0.015 * camDriftIntensity);
 
       ctx.save();
       try {
-        ctx.translate(w / 2 + camX, h / 2 + camY);
-        ctx.scale(camZoom, camZoom);
-        ctx.translate(-w / 2, -h / 2);
+        // 9:16 VERTICAL STUDENT NEWS STUDIO MODE (Chuẩn TALK11 Student News TikTok/Reels)
+        if (selectedAspectRatio === '9:16') {
+          renderVertical9x16(ctx, w, h, timeSec);
+          ctx.restore();
+          return;
+        }
+
+        if (!isStaticMode && (camX !== 0 || camY !== 0 || camZoom !== 1.0)) {
+          ctx.translate(w / 2 + camX, h / 2 + camY);
+          ctx.scale(camZoom, camZoom);
+          ctx.translate(-w / 2, -h / 2);
+        }
 
       let tvX = 50;
       let tvY = 85;
@@ -2132,8 +2595,8 @@
           ctx.fillRect(0, 0, w, h);
         }
 
-        // ĐÈN LED CHUYỂN ĐỘNG & ĐỒNG HỒ LIVE TRÊN KHUNG STREAM
-        drawLivestreamDynamicGlow(w, h, timeSec);
+        // ĐÈN LED CHUYỂN ĐỘNG & ĐỒNG HỒ LIVE TRÊN KHUNG STREAM (Chỉ khi bật 3D motion)
+        if (!isStaticMode) drawLivestreamDynamicGlow(w, h, timeSec);
       } else if (selectedStudioTheme === 'white_orange_anchor') {
         // TRƯỜNG QUAY THỜI SỰ TRỰC DIỆN: BÀN BTV BÊN TRÁI, MÀN HÌNH TV BÊN PHẢI (CAM SÁNG & TRẮNG)
         if (imgStudioAnchor && (imgStudioAnchor._loaded || (imgStudioAnchor.complete && imgStudioAnchor.naturalWidth > 0))) {
@@ -2146,8 +2609,8 @@
           ctx.fillRect(0, 0, w, h);
         }
 
-        // ĐÈN LED DI CHUYỂN & NHÁY TRỰC TIẾP TRÊN TRƯỜNG QUAY
-        drawWhiteOrangeStudioDynamicLEDs(w, h, timeSec);
+        // ĐÈN LED DI CHUYỂN & NHÁY TRỰC TIẾP TRÊN TRƯỜNG QUAY (Chỉ khi bật 3D motion)
+        if (!isStaticMode) drawWhiteOrangeStudioDynamicLEDs(w, h, timeSec);
       } else {
         // HẦM NEON CYBER 3D
         if (imgStudioCyber && (imgStudioCyber._loaded || (imgStudioCyber.complete && imgStudioCyber.naturalWidth > 0))) {
@@ -2175,12 +2638,14 @@
         // 2. Draw 12 Wall Gallery Screens on Left & Right Walls
         drawWallGalleryScreens(timeSec);
 
-        // 3. Glowing Orange Fireflies / Floating Light Particles
-        updateAndDrawNeonParticles(w, h, time, timeSec);
+        // 3. Glowing Orange Fireflies / Floating Light Particles (Chỉ vẽ khi bật chuyển động 3D, đứng im khi tĩnh)
+        if (!isStaticMode) {
+          updateAndDrawNeonParticles(w, h, time, timeSec);
+        }
       }
 
-      // HẠT SƯƠNG NHỎ LI TI BAY LÊN SINH ĐỘNG (TOÀN TRƯỜNG QUAY TRỪ GOOGLE MEET)
-      if (selectedStudioTheme !== 'talk11_classroom') {
+      // HẠT SƯƠNG NHỎ LI TI BAY LÊN SINH ĐỘNG (TOÀN TRƯỜNG QUAY TRỪ GOOGLE MEET - Chỉ vẽ khi bật chuyển động 3D)
+      if (selectedStudioTheme !== 'talk11_classroom' && !isStaticMode) {
         updateAndDrawDewParticles(w, h, time, timeSec);
       }
 
@@ -2503,111 +2968,182 @@
         }
       }
 
-      // 5. Headline Banner (Lower-Third) Below or Inside TV Screen (Gọn gàng, Không Xếp Lớp)
+      // 5. Headline Banner (Lower-Third) Below or Inside TV Screen (To rõ, Chuẩn VTV/CNN, Không Xếp Lớp)
       if (isStudioThemeAllowed && selectedBannerStyle !== 'hide_banner') {
+        const bScale = (typeof selectedBannerScale === 'number' && selectedBannerScale > 0) ? selectedBannerScale : 1.35;
         let bannerX = tvX;
         let bannerY = tvY + tvH + 12;
         let bannerW = tvW;
-        let bannerH = 48;
-        let bannerRadius = 8;
+        let bannerH = Math.round(52 * bScale); // ~70px
+        let bannerRadius = Math.round(8 * Math.min(1.4, bScale));
 
         if (selectedBannerStyle === 'docked_inside') {
-          // Gắn liền bên trong chân màn hình TV: cực kỳ gọn gàng, chuẩn broadcast VTV/CNN, không xếp lớp
+          // Gắn liền bên trong chân màn hình TV: cực kỳ bề thế, chuẩn broadcast VTV/CNN, không xếp lớp
           if (showTvScreen && tvW > 0 && tvH > 0) {
-            bannerH = 48;
-            bannerW = tvW - 32;
-            bannerX = tvX + 16;
-            bannerY = tvY + tvH - bannerH - 14;
-            bannerRadius = 8;
+            bannerH = Math.max(62, Math.min(Math.round(tvH * 0.20), Math.round(52 * bScale)));
+            bannerW = tvW - 28;
+            bannerX = tvX + 14;
+            bannerY = tvY + tvH - bannerH - 12;
+            bannerRadius = 10;
           } else {
-            bannerW = Math.min(880, w - 80);
+            bannerW = Math.min(980, w - 80);
             bannerX = (w - bannerW) / 2;
-            bannerH = 52;
-            bannerY = (showSubtitles && subPosY > (h * 0.55)) ? Math.min(h - 175, subPosY - bannerH - 12) : (h - 145);
+            bannerH = Math.round(54 * bScale);
+            bannerY = (showSubtitles && subPosY > (h * 0.55)) ? Math.min(h - 185, subPosY - bannerH - 12) : (h - 150);
+            bannerRadius = 10;
           }
         } else {
-          // Nằm dưới màn hình TV (Đã căn chỉnh sạch đẹp)
+          // Nằm dưới màn hình TV (Đã căn chỉnh sạch đẹp, to rõ)
+          bannerH = Math.round(54 * bScale);
+          bannerRadius = 10;
           if (selectedStudioTheme === 'talk11_talkshow') {
-            bannerW = Math.min(880, w - 80);
+            bannerW = Math.min(980, w - 80);
             bannerX = (w - bannerW) / 2;
-            bannerH = 52;
-            bannerY = (showSubtitles && subPosY > (h * 0.55)) ? Math.min(h - 175, subPosY - bannerH - 12) : (h - 145);
+            bannerY = (showSubtitles && subPosY > (h * 0.55)) ? Math.min(h - 185, subPosY - bannerH - 12) : (h - 150);
           } else if (selectedStudioTheme === 'talk11_classroom') {
-            bannerW = tvW - 40;
-            bannerX = tvX + 20;
-            bannerY = tvY + tvH - 52;
-            bannerH = 44;
+            bannerW = tvW - 36;
+            bannerX = tvX + 18;
+            bannerY = tvY + tvH - bannerH - 8;
           } else if (selectedStudioTheme === 'talk11_livestream') {
+            bannerX = tvX + 14;
+            bannerW = tvW - 28;
+            bannerY = tvY + tvH + 14;
+          } else if (selectedStudioTheme === 'white_orange_anchor') {
             bannerX = tvX + 16;
             bannerW = tvW - 32;
-            bannerY = tvY + tvH + 14;
-            bannerH = 50;
-          } else if (selectedStudioTheme === 'white_orange_anchor') {
-            bannerX = tvX + 20;
-            bannerW = tvW - 40;
-            bannerY = tvY + tvH + 20;
-            bannerH = 46;
+            bannerY = tvY + tvH + 16;
           } else if (!showTvScreen) {
-            bannerW = Math.min(880, w - 80);
+            bannerW = Math.min(980, w - 80);
             bannerX = (w - bannerW) / 2;
-            bannerH = 52;
-            bannerY = (showSubtitles && subPosY > (h * 0.55)) ? Math.min(h - 175, subPosY - bannerH - 12) : (h - 165);
+            bannerY = (showSubtitles && subPosY > (h * 0.55)) ? Math.min(h - 185, subPosY - bannerH - 12) : (h - 165);
           }
         }
 
         ctx.save();
-        ctx.shadowColor = 'rgba(0, 0, 0, 0.85)';
-        ctx.shadowBlur = 18;
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.90)';
+        ctx.shadowBlur = 20;
 
-        ctx.fillStyle = 'rgba(8, 14, 28, 0.92)';
+        // Khung nền đen kính mờ siêu sang trọng
+        ctx.fillStyle = 'rgba(6, 11, 24, 0.94)';
         ctx.beginPath();
         ctx.roundRect(bannerX, bannerY, bannerW, bannerH, bannerRadius);
         ctx.fill();
 
-        ctx.strokeStyle = 'rgba(255, 107, 0, 0.65)';
-        ctx.lineWidth = 1.5;
+        // Viền ánh cam neon công nghệ
+        ctx.strokeStyle = 'rgba(255, 107, 0, 0.85)';
+        ctx.lineWidth = 2.0;
         ctx.stroke();
 
-        ctx.fillStyle = '#FF6B00';
+        // Nẹp highlight trên đỉnh phát sáng đa sắc
+        const topHighlightGrad = ctx.createLinearGradient(bannerX, bannerY, bannerX + bannerW, bannerY);
+        topHighlightGrad.addColorStop(0, '#FF4500');
+        topHighlightGrad.addColorStop(0.5, '#FFB703');
+        topHighlightGrad.addColorStop(1, '#FF4500');
+        ctx.fillStyle = topHighlightGrad;
         ctx.beginPath();
-        ctx.roundRect(bannerX, bannerY, bannerW, 3, [bannerRadius, bannerRadius, 0, 0]);
+        ctx.roundRect(bannerX, bannerY, bannerW, 3.5, [bannerRadius, bannerRadius, 0, 0]);
         ctx.fill();
 
-        // Hiển thị Chủ Đề & Tên Của Video
-        const topicVal = inputVideoTopic ? inputVideoTopic.value.trim() : '';
-        const titleVal = inputVideoTitle ? inputVideoTitle.value.trim() : (inputHeadline ? inputHeadline.value.trim() : '');
+        // Hiển thị Chủ Đề & Tên Của Video (To Rõ, Đậm Nét Truyền Hình)
+        const topicVal = (document.getElementById('inputVideoTopic')?.value ?? document.getElementById('wizVideoTopic')?.value ?? (inputVideoTopic ? inputVideoTopic.value : '')).trim();
+        const titleVal = (document.getElementById('inputVideoTitle')?.value ?? document.getElementById('wizVideoTitle')?.value ?? (inputVideoTitle ? inputVideoTitle.value : (inputHeadline ? inputHeadline.value : ''))).trim();
 
-        const textY = bannerY + (bannerH / 2) + 2;
-        const startX = bannerX + 20;
-        const maxTextW = bannerW - 40;
+        const padX = Math.round(12 * Math.min(1.3, bScale));
+        const textCenterY = bannerY + (bannerH / 2);
 
-        const fullDisplay = (topicVal && titleVal) ? `${topicVal}: ${titleVal}` : (topicVal || titleVal);
-        let fontSize = (selectedStudioTheme === 'talk11_classroom' || selectedStudioTheme === 'white_orange_anchor') ? 15 : 17;
-        ctx.font = `900 ${fontSize}px "${currentSelectedFont}", "Be Vietnam Pro", sans-serif`;
-        ctx.textBaseline = 'middle';
-        ctx.textAlign = 'left';
+        if (topicVal) {
+          // 1. HUY HIỆU CHỦ ĐỀ TRUYỀN HÌNH (SPECIAL NEWS BADGE STRAP)
+          const badgeFontSize = Math.round(Math.min(24, Math.max(17, 16.5 * bScale)));
+          ctx.font = `900 ${badgeFontSize}px "${currentSelectedFont}", "Be Vietnam Pro", sans-serif`;
+          ctx.textBaseline = 'middle';
+          ctx.textAlign = 'left';
 
-        let measuredW = ctx.measureText(fullDisplay).width;
-        while (measuredW > maxTextW && fontSize > 11) {
-          fontSize -= 1;
-          ctx.font = `900 ${fontSize}px "${currentSelectedFont}", "Be Vietnam Pro", sans-serif`;
-          measuredW = ctx.measureText(fullDisplay).width;
-        }
+          const badgeText = topicVal.toUpperCase();
+          const badgeTextW = ctx.measureText(badgeText).width;
+          const badgePadH = Math.round(12 * Math.min(1.3, bScale));
+          const badgeH = Math.round(bannerH * 0.70);
+          const badgeW = badgeTextW + badgePadH * 2 + 18; // 18px cho đèn live dot
+          const badgeX = bannerX + padX;
+          const badgeY = bannerY + (bannerH - badgeH) / 2;
+          const badgeRad = 6;
 
-        if (topicVal && titleVal) {
-          ctx.fillStyle = '#FFB703';
-          const topicPart = topicVal + ': ';
-          ctx.fillText(topicPart, startX, textY);
-          const topicW = ctx.measureText(topicPart).width;
+          // Gradient rực lửa thời sự: Đỏ cam -> Đỏ cờ
+          const badgeGrad = ctx.createLinearGradient(badgeX, badgeY, badgeX + badgeW, badgeY + badgeH);
+          badgeGrad.addColorStop(0, '#FF4500');
+          badgeGrad.addColorStop(1, '#DC2626');
 
+          ctx.save();
+          ctx.shadowColor = 'rgba(239, 68, 68, 0.75)';
+          ctx.shadowBlur = 12;
+          ctx.fillStyle = badgeGrad;
+          ctx.beginPath();
+          ctx.roundRect(badgeX, badgeY, badgeW, badgeH, badgeRad);
+          ctx.fill();
+
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+          ctx.restore();
+
+          // Live indicator dot (Đèn tròn nhấp nháy phát sáng)
+          const livePulse = Math.floor(time * 2.8) % 2 === 0;
+          ctx.fillStyle = livePulse ? '#FFFFFF' : '#FFD700';
+          ctx.beginPath();
+          ctx.arc(badgeX + badgePadH + 3, textCenterY, 3.8, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Chữ huy hiệu màu trắng sáng sắc nét
           ctx.fillStyle = '#FFFFFF';
-          ctx.fillText(titleVal, startX + topicW, textY);
-        } else if (topicVal) {
-          ctx.fillStyle = '#FFB703';
-          ctx.fillText(topicVal, startX, textY);
+          ctx.font = `900 ${badgeFontSize}px "${currentSelectedFont}", "Be Vietnam Pro", sans-serif`;
+          ctx.shadowColor = 'rgba(0, 0, 0, 0.6)';
+          ctx.shadowBlur = 4;
+          ctx.fillText(badgeText, badgeX + badgePadH + 14, textCenterY + 0.5);
+          ctx.shadowBlur = 0;
+
+          // 2. TIÊU ĐỀ NỘI DUNG (MAIN HEADLINE TITLE) NGAY CẠNH HUY HIỆU
+          if (titleVal) {
+            const titleStartX = badgeX + badgeW + Math.round(14 * Math.min(1.3, bScale));
+            const titleMaxW = (bannerX + bannerW - padX) - titleStartX;
+
+            if (titleMaxW > 30) {
+              let titleFontSize = Math.round(Math.min(28, Math.max(19, 19.5 * bScale)));
+              ctx.font = `800 ${titleFontSize}px "${currentSelectedFont}", "Be Vietnam Pro", sans-serif`;
+              let titleMeasuredW = ctx.measureText(titleVal).width;
+
+              while (titleMeasuredW > titleMaxW && titleFontSize > 15) {
+                titleFontSize -= 1;
+                ctx.font = `800 ${titleFontSize}px "${currentSelectedFont}", "Be Vietnam Pro", sans-serif`;
+                titleMeasuredW = ctx.measureText(titleVal).width;
+              }
+
+              ctx.fillStyle = '#F8FAFC';
+              ctx.shadowColor = 'rgba(0, 0, 0, 0.8)';
+              ctx.shadowBlur = 6;
+              ctx.fillText(titleVal, titleStartX, textCenterY);
+              ctx.shadowBlur = 0;
+            }
+          }
         } else if (titleVal) {
-          ctx.fillStyle = '#FFFFFF';
-          ctx.fillText(titleVal, startX, textY);
+          // Không có tag chủ đề: Chỉ hiển thị tiêu đề lớn ở chính giữa hoặc căn trái
+          const titleStartX = bannerX + padX + 8;
+          const titleMaxW = bannerW - (padX * 2 + 16);
+          let titleFontSize = Math.round(Math.min(30, Math.max(20, 22 * bScale)));
+          ctx.font = `800 ${titleFontSize}px "${currentSelectedFont}", "Be Vietnam Pro", sans-serif`;
+          ctx.textBaseline = 'middle';
+          ctx.textAlign = 'left';
+
+          let titleMeasuredW = ctx.measureText(titleVal).width;
+          while (titleMeasuredW > titleMaxW && titleFontSize > 16) {
+            titleFontSize -= 1;
+            ctx.font = `800 ${titleFontSize}px "${currentSelectedFont}", "Be Vietnam Pro", sans-serif`;
+            titleMeasuredW = ctx.measureText(titleVal).width;
+          }
+
+          ctx.fillStyle = '#F8FAFC';
+          ctx.shadowColor = 'rgba(0, 0, 0, 0.8)';
+          ctx.shadowBlur = 6;
+          ctx.fillText(titleVal, titleStartX, textCenterY);
+          ctx.shadowBlur = 0;
         }
         ctx.restore();
 
@@ -2648,19 +3184,28 @@
       // ============================================================
       // LOWER-THIRD ANCHOR CARD (TÊN HỌC VIÊN & BTV NHÍ TALK11)
       // ============================================================
-      if (isStudioThemeAllowed && showAnchorCard && anchorName && anchorName.trim()) {
+      const effectiveAnchorName = (document.getElementById('inputAnchorName')?.value || 
+                                   document.getElementById('wizStudentName')?.value || 
+                                   document.getElementById('inputInspectorAnchorName')?.value || 
+                                   anchorName || 'MINH THÀNH').trim();
+      const effectiveAnchorTitle = (document.getElementById('inputAnchorTitle')?.value || 
+                                    document.getElementById('wizStudentTitle')?.value || 
+                                    document.getElementById('inputInspectorAnchorTitle')?.value || 
+                                    anchorTitle || 'BIÊN TẬP VIÊN NHÍ TALK11').trim();
+
+      if (isStudioThemeAllowed && showAnchorCard && effectiveAnchorName) {
         const baseCardW = (selectedAspectRatio === '9:16') ? 420 : 390;
         const cardH = 68;
         const cardX = (selectedAspectRatio === '9:16') ? 40 : 50;
         const cardY = (selectedAspectRatio === '9:16') ? (h - 230) : (h - 136);
 
         // Pre-measure title badge and student name
-        const badgeTitle = (anchorTitle || 'PHÓNG VIÊN NHÍ TALK11').toUpperCase();
+        const badgeTitle = (effectiveAnchorTitle || 'BIÊN TẬP VIÊN NHÍ TALK11').toUpperCase();
         ctx.font = `900 9.5px "${currentSelectedFont}", "Be Vietnam Pro", sans-serif`;
         const badgeMetrics = ctx.measureText(badgeTitle);
         const badgeW = Math.max(165, Math.ceil(badgeMetrics.width + 24));
 
-        const upperName = (anchorName || 'MINH THÀNH').toUpperCase();
+        const upperName = effectiveAnchorName.toUpperCase();
         let nameFontSize = 17;
         ctx.font = `900 ${nameFontSize}px "${currentSelectedFont}", "Be Vietnam Pro", sans-serif`;
         let nameMetrics = ctx.measureText(upperName);
@@ -2769,6 +3314,34 @@
     // ----------------------------------------------------
     let mainAnimRafId = null;
     let lastRafTimestamp = performance.now();
+    let nextPreviewRenderAt = 0;
+    const previewRenderIntervalMs = 1000 / 60;
+    let previewFrameVideo = null;
+    let previewFrameCallbackId = null;
+
+    function trackPresentedVideoFrames() {
+      const video = studentVideoElem;
+      if (previewFrameVideo !== video) {
+        if (previewFrameVideo && previewFrameCallbackId !== null &&
+            typeof previewFrameVideo.cancelVideoFrameCallback === 'function') {
+          previewFrameVideo.cancelVideoFrameCallback(previewFrameCallbackId);
+        }
+        previewFrameVideo = video;
+        previewFrameCallbackId = null;
+      }
+      if (!video || video.paused || video.seeking ||
+          typeof video.requestVideoFrameCallback !== 'function' ||
+          previewFrameCallbackId !== null) return;
+
+      previewFrameCallbackId = video.requestVideoFrameCallback((_now, metadata) => {
+        previewFrameCallbackId = null;
+        if (video !== studentVideoElem) return;
+        if (typeof metadata.presentedFrames === 'number') {
+          video._talk11PresentedFrameCount = metadata.presentedFrames;
+        }
+        trackPresentedVideoFrames();
+      });
+    }
 
     function scheduleNextFrame() {
       if (mainAnimRafId) {
@@ -2809,11 +3382,17 @@
             }
           }
           const isExpClipJump = (curExpClipIdx !== lastKnownExportClipIdx && curExpClipIdx >= 0);
-          const isExpDrift = (!isExpClipJump && Math.abs(studentVideoElem.currentTime - desiredExportVidTime) > 1.5);
+          const isExpDrift = (!isExpClipJump && Math.abs(studentVideoElem.currentTime - desiredExportVidTime) > 0.35);
 
           if (!studentVideoElem.seeking && (isExpClipJump || isExpDrift)) {
             lastKnownExportClipIdx = curExpClipIdx;
-            studentVideoElem.currentTime = desiredExportVidTime;
+            if (typeof triggerAudioBoundaryCrossfade === 'function') {
+              triggerAudioBoundaryCrossfade(() => {
+                studentVideoElem.currentTime = desiredExportVidTime;
+              });
+            } else {
+              studentVideoElem.currentTime = desiredExportVidTime;
+            }
           }
         }
 
@@ -2835,7 +3414,7 @@
           previewCurrentSec = targetExportSec;
           if (!isExportFinishing) {
             isExportFinishing = true;
-            try { render(targetExportSec); } catch(e) {}
+            try { renderNow(targetExportSec); } catch(e) {}
             setTimeout(() => {
               stopExport();
             }, 300);
@@ -2875,7 +3454,13 @@
             const isClipBoundaryJump = (curPlaybackClipIdx !== lastKnownPlaybackClipIdx && curPlaybackClipIdx >= 0);
             if (!studentVideoElem.seeking && isClipBoundaryJump) {
               lastKnownPlaybackClipIdx = curPlaybackClipIdx;
-              studentVideoElem.currentTime = targetVidTime;
+              if (typeof triggerAudioBoundaryCrossfade === 'function') {
+                triggerAudioBoundaryCrossfade(() => {
+                  studentVideoElem.currentTime = targetVidTime;
+                });
+              } else {
+                studentVideoElem.currentTime = targetVidTime;
+              }
             }
           } else {
             // CHẾ ĐỘ PHÁT BÌNH THƯỜNG (SIÊU MƯỢT MÀ 60/120FPS CHUẨN BROADCAST):
@@ -2886,20 +3471,12 @@
               if (studentVideoElem.playbackRate !== speed) {
                 try { studentVideoElem.playbackRate = speed; } catch(eRate) {}
               }
-              // 1. Master timeline clock luôn tịnh tiến trơn tru liên tục theo delta * speed (60FPS chuẩn xác, không giật khựng)
-              previewCurrentSec = previewCurrentSec + delta * speed;
-
-              // 2. Smooth Anchor Synchronization: Neo timeline clock bám sát audio/video clock của video mà KHÔNG BAO GIỜ seek hoặc chỉnh playbackRate
+              // Keep the video clock as master; rAF only schedules canvas redraws.
+              // Avoid mixing preview rAF time with video currentTime, which creates micro-jitter.
               if (!studentVideoElem.seeking && studentVideoElem.readyState >= 2) {
-                const vidAnchor = offset + studentVideoElem.currentTime;
-                const drift = vidAnchor - previewCurrentSec;
-                if (Math.abs(drift) > 0.5) {
-                  // Chỉ khi độ lệch thực sự lớn (sau khi kéo thả thanh tua timeline): neo ngay tức thì
-                  previewCurrentSec = vidAnchor;
-                } else {
-                  // Lệch vi mô (1ms - 500ms): hút nhẹ timeline clock về video clock một cách mượt mà vô hình, TUYỆT ĐỐI KHÔNG SEEK
-                  previewCurrentSec += drift * 0.15;
-                }
+                previewCurrentSec = offset + studentVideoElem.currentTime;
+              } else {
+                previewCurrentSec = previewCurrentSec + delta * speed;
               }
             } else {
               previewCurrentSec = previewCurrentSec + delta * speed;
@@ -2927,14 +3504,15 @@
         }
 
         // Live Audio Sync cho AI Dubbing Voice
-        if (aiDubAudio) {
-          if (isTimelinePlaying && aiDubAudio.paused && !aiDubAudio.ended) {
+        const activeAiDub = window.aiDubAudio;
+        if (activeAiDub) {
+          if (isTimelinePlaying && activeAiDub.paused && !activeAiDub.ended) {
             try {
-              aiDubAudio.currentTime = previewCurrentSec;
-              aiDubAudio.play().catch(() => {});
+              activeAiDub.currentTime = previewCurrentSec;
+              activeAiDub.play().catch(() => {});
             } catch(eAiPlay) {}
-          } else if (Math.abs(aiDubAudio.currentTime - previewCurrentSec) > 0.45) {
-            try { aiDubAudio.currentTime = previewCurrentSec; } catch(eAiSeek) {}
+          } else if (Math.abs(activeAiDub.currentTime - previewCurrentSec) > 0.45) {
+            try { activeAiDub.currentTime = previewCurrentSec; } catch(eAiSeek) {}
           }
         }
 
@@ -2955,7 +3533,7 @@
           const dur = (studentVideoDuration > 0) ? studentVideoDuration : (rawStudentVideoDuration || 60);
           const offset = (studentTimeOffset || 0);
           let isStudentSpeakingNow = false;
-          if (aiDubAudio && !aiDubAudio.paused && !aiDubAudio.ended) {
+          if (activeAiDub && !activeAiDub.paused && !activeAiDub.ended) {
             isStudentSpeakingNow = true;
           } else if (studentVideoElem && !studentVideoElem.paused && previewCurrentSec >= offset && previewCurrentSec <= (offset + dur)) {
             if (studentSpeechIntervals && studentSpeechIntervals.length > 0) {
@@ -2979,10 +3557,22 @@
         }
       }
 
-      try {
-        render(previewCurrentSec);
-      } catch (err) {
-        console.error('Render error:', err);
+      trackPresentedVideoFrames();
+      const shouldRenderPreview = isRecording ||
+        ((isTimelinePlaying || previewRenderRequested) && currentNow >= nextPreviewRenderAt);
+      if (shouldRenderPreview) {
+        const timeToRender = (previewRenderRequested && typeof requestedPreviewRenderTime === 'number')
+          ? requestedPreviewRenderTime
+          : previewCurrentSec;
+        if (!isRecording) {
+          const skippedIntervals = Math.floor((currentNow - nextPreviewRenderAt) / previewRenderIntervalMs);
+          nextPreviewRenderAt += (skippedIntervals + 1) * previewRenderIntervalMs;
+        }
+        try {
+          renderNow(timeToRender);
+        } catch (err) {
+          console.error('Render error:', err);
+        }
       }
       scheduleNextFrame();
     }
@@ -3051,16 +3641,16 @@
         return;
       }
 
+      if (typeof MediaRecorder === 'undefined') {
+        showToast('⚠️ Trình duyệt này không hỗ trợ xuất video. Vui lòng dùng Chrome hoặc Microsoft Edge mới nhất.');
+        return;
+      }
+
       isExportCancelled = false;
       isExportFinishing = false;
       // Tự động kết xuất cho đến đoạn ảnh cuối cùng (Tự động cắt khoảng lặng nếu bật)
       const finalDur = getFinalExportDuration();
-      let rawDur = Math.max(2, durationSec || finalDur);
-      if (isSilenceCutEnabled && studentStitchedClips && studentStitchedClips.length > 0) {
-        rawDur = studentStitchedClips[studentStitchedClips.length - 1].timelineEnd;
-      } else if (isSilenceCutEnabled && studentSilenceSegments.length > 0) {
-        rawDur = calculateSpeechDuration(rawDur, studentSilenceSegments);
-      }
+      const rawDur = Math.max(2, durationSec || finalDur);
       targetExportSec = rawDur;
 
       const selectFpsElem = document.getElementById('selectExportFps');
@@ -3240,11 +3830,32 @@
 
       recordedChunks = [];
       totalRecordedBytes = 0;
+      let actualMime = selectedMime;
       try {
         mediaRecorder = selectedMime ? new MediaRecorder(combinedStream, { mimeType: selectedMime, videoBitsPerSecond: exportBitrate }) : new MediaRecorder(combinedStream);
-      } catch (e1) {
-        mediaRecorder = new MediaRecorder(videoStream);
+      } catch (preferredRecorderError) {
+        console.warn('Preferred MediaRecorder format unavailable; retrying with browser defaults:', preferredRecorderError);
+        try {
+          mediaRecorder = new MediaRecorder(combinedStream);
+        } catch (defaultRecorderError) {
+          if (combinedStream === videoStream) {
+            console.error('Unable to create MediaRecorder:', defaultRecorderError);
+            videoStream.getTracks().forEach(track => track.stop());
+            showToast('⚠️ Không thể khởi tạo bộ xuất video. Hãy thử Chrome/Edge mới nhất hoặc giảm độ phân giải/FPS.');
+            return;
+          }
+          console.warn('Combined stream unavailable; retrying video-only recording:', defaultRecorderError);
+          try {
+            mediaRecorder = new MediaRecorder(videoStream);
+          } catch (videoRecorderError) {
+            console.error('Unable to create video recorder:', videoRecorderError);
+            combinedStream.getTracks().forEach(track => track.stop());
+            showToast('⚠️ Trình duyệt không thể ghi video này. Hãy thử Chrome/Edge mới nhất hoặc giảm độ phân giải/FPS.');
+            return;
+          }
+        }
       }
+      actualMime = mediaRecorder.mimeType || actualMime || 'video/webm';
 
       mediaRecorder.ondataavailable = (e) => {
         if (e.data && e.data.size > 0) {
@@ -3260,6 +3871,7 @@
         isRecording = false;
         isExportFinishing = false;
         releaseWakeLock();
+        combinedStream.getTracks().forEach(track => track.stop());
         if (recordingIntervalTimer) {
           clearInterval(recordingIntervalTimer);
           recordingIntervalTimer = null;
@@ -3280,7 +3892,7 @@
           return;
         }
 
-        const rawBlob = new Blob(recordedChunks, { type: selectedMime || 'video/webm' });
+        const rawBlob = new Blob(recordedChunks, { type: actualMime });
         const durationMs = Math.round(targetExportSec * 1000);
 
         function triggerDownload(finalBlob) {
@@ -3289,7 +3901,7 @@
           a.href = url;
           const rawTitle = (inputVideoTitle ? inputVideoTitle.value : '').trim() || 'BanTin';
           const cleanTitle = rawTitle.replace(/[^a-zA-Z0-9_\-\s\u00C0-\u024F\u1EA0-\u1EF9]/g, '').trim().replace(/\s+/g, '_').substring(0, 30);
-          const ext = (selectedExportMode === 'transparent_webm') ? 'webm' : ((selectedMime && selectedMime.includes('mp4')) ? 'mp4' : 'webm');
+          const ext = actualMime.includes('mp4') ? 'mp4' : 'webm';
           let modeSuffix = '';
           if (selectedExportMode === 'transparent_webm') modeSuffix = '_TrongSuot_Alpha';
           else if (selectedExportMode === 'alpha_matte') modeSuffix = '_MatNa_AlphaMatte';
@@ -3332,7 +3944,7 @@
 
         // Tự động vá Header Duration WebM để CapCut & trình phát tua được video dài
         const fixWebmFn = (typeof window !== 'undefined' && typeof window.ysFixWebmDuration === 'function') ? window.ysFixWebmDuration : (typeof fixWebmDuration === 'function' ? fixWebmDuration : null);
-        if (fixWebmFn && (!selectedMime || selectedMime.includes('webm'))) {
+        if (fixWebmFn && actualMime.includes('webm')) {
           try {
             fixWebmFn(rawBlob, durationMs, (fixedBlob) => {
               triggerDownload(fixedBlob);
@@ -3364,7 +3976,19 @@
       lastRafTimestamp = performance.now();
       lastKnownExportClipIdx = -1;
 
-      mediaRecorder.start(500); // Ghi nhận chu kỳ 500ms chống quá tải buffer
+      try {
+        mediaRecorder.start(500);
+      } catch (startError) {
+        console.error('MediaRecorder start failed:', startError);
+        combinedStream.getTracks().forEach(track => track.stop());
+        if (exportBgmGain) {
+          try { exportBgmGain.disconnect(); } catch(e) {}
+          exportBgmGain = null;
+        }
+        mediaRecorder = null;
+        showToast('⚠️ Không thể bắt đầu ghi video. Hãy thử Chrome/Edge mới nhất hoặc giảm độ phân giải/FPS.');
+        return;
+      }
       isRecording = true;
       requestWakeLock(); // Bật WakeLock chống tắt màn hình
 
@@ -3514,8 +4138,7 @@
 
     if (btnQuickStudio60s) {
       btnQuickStudio60s.addEventListener('click', () => {
-        const exportDur = getFinalExportDuration();
-        startExport(exportDur);
+        startExport(getFinalExportDuration());
       });
     }
 
@@ -3569,4 +4192,3 @@
     }
     try { render(0); } catch(e) {}
   
-

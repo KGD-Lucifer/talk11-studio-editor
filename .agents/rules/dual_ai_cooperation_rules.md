@@ -1,8 +1,3 @@
----
-description: "Quy tắc phối hợp đồng hành và kiểm tra chéo giữa Antigravity và ChatGPT (Dual-AI Consensus Protocol)"
-globs: ["*"]
----
-
 # QUY TẮC ĐỒNG HÀNH & KIỂM TRA CHÉO (ANTIGRAVITY ⟷ CHATGPT)
 
 > **Mục tiêu tối thượng:** Đảm bảo mọi tính năng, nâng cấp và sửa lỗi trong dự án TALK11 Broadcast Studio đều phải được kiểm tra chéo (Cross-check) giữa Antigravity và ChatGPT. Không áp dụng code một chiều; sai cùng sửa, đạt đồng thuận kép (Dual-Approval Pass) thì mới nghiệm thu bản chính thức.
@@ -48,7 +43,7 @@ globs: ["*"]
 ## 3. NGUYÊN TẮC BẮT BUỘC KHI LÀM VIỆC
 
 1. **Cập nhật GitHub sau mỗi bước hoàn thành:**
-   Mỗi khi hoàn tất một tính năng hoặc sửa lỗi, Antigravity phải tự động đồng bộ sang tất cả các file HTML (qua `sync_all_htmls.js`) và `git push` lên GitHub `main` để ChatGPT luôn có dữ liệu mới nhất.
+   Mỗi khi hoàn tất một tính năng hoặc sửa lỗi, Antigravity chỉ sửa một file HTML duy nhất `Tao_Khung_Thoi_Su_Talk11.html` (không còn bước đồng bộ HTML) và `git push` lên GitHub `main` để ChatGPT luôn có dữ liệu mới nhất.
 2. **Minh bạch lỗi & Phản biện kỹ thuật:**
    Nếu ChatGPT đưa ra gợi ý chưa tối ưu (ví dụ: gây tràn bộ nhớ, gián đoạn 60fps, hoặc xung đột DOM), Antigravity phải giải thích rõ nguyên nhân kỹ thuật và đưa ra phương án tối ưu thay thế để cùng chốt.
 3. **Cung cấp Review Checklist cho người dùng:**

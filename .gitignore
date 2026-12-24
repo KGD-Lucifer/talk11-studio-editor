@@ -12,6 +12,7 @@
 TALK11_Community_Antigravity/02_OUTPUT_VIDEO/
 TALK11_Community_Antigravity/03_ASSETS/VTV_TALK11_CAPCUT_FRAMES/
 github_repositories/
+spec-kit/
 
 # Backups & checkpoints
 *.bak
@@ -37,3 +38,14 @@ TALK11_Community_Antigravity/
 *.wasm
 03_ASSETS/mediapipe/
 03_ASSETS/models/
+
+# Third-party binaries & throwaway scripts (keep on disk, never commit)
+tools/HMcapcutauto/
+scratch/
+scratch_*.mjs
+test-results/
+test_artifacts/
+
+# Source-download snapshots and private test media
+03_ASSETS/Vietnamese_Language_Data/kaikki_vietnamese.jsonl
+tests/fixtures/google_drive_real_videos/

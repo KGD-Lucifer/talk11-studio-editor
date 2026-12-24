@@ -5,6 +5,23 @@
 
     // COLLAPSIBLE ACCORDION & SIDEBAR CATEGORY HANDLERS
     // ----------------------------------------------------
+    
+    // GLOBAL POINTER HELPERS (TOUCH & MOUSE CLIENT COORDS)
+    function getPointerClientX(e) {
+      if (!e) return 0;
+      if (e.touches && e.touches.length > 0) return e.touches[0].clientX;
+      if (e.changedTouches && e.changedTouches.length > 0) return e.changedTouches[0].clientX;
+      return e.clientX || 0;
+    }
+    function getPointerClientY(e) {
+      if (!e) return 0;
+      if (e.touches && e.touches.length > 0) return e.touches[0].clientY;
+      if (e.changedTouches && e.changedTouches.length > 0) return e.changedTouches[0].clientY;
+      return e.clientY || 0;
+    }
+    window.getPointerClientX = getPointerClientX;
+    window.getPointerClientY = getPointerClientY;
+
     function initCollapsibleSections() {
       document.querySelectorAll('.section-header-row').forEach(header => {
         header.addEventListener('click', (e) => {
@@ -166,15 +183,18 @@
     }
 
     function getFinalExportDuration() {
+      const lastMediaEnd = getLastMediaEndSec();
+      const timelineDuration = Math.max(totalDurationSec, lastMediaEnd);
       if (isSilenceCutEnabled && studentStitchedClips && studentStitchedClips.length > 0) {
-        return Math.max(2, Math.round(studentStitchedClips[studentStitchedClips.length - 1].timelineEnd));
+        const stitchedDuration = studentStitchedClips[studentStitchedClips.length - 1].timelineEnd;
+        return Math.max(2, Math.round(Math.max(stitchedDuration, timelineDuration)));
       }
       if (enableStudentVideo && studentVideoElem && (studentVideoDuration > 0 || rawStudentVideoDuration > 0)) {
-        return Math.max(2, Math.round(rawStudentVideoDuration || studentVideoDuration));
+        const videoDuration = rawStudentVideoDuration || studentVideoDuration;
+        return Math.max(2, Math.round(Math.max(videoDuration, timelineDuration)));
       }
-      const lastMediaEnd = getLastMediaEndSec();
       // Cho đến ảnh cuối cùng khi xuất mới tính là hết
-      return Math.max(2, Math.max(totalDurationSec, lastMediaEnd));
+      return Math.max(2, timelineDuration);
     }
 
     function updateExportButtonText() {
@@ -268,7 +288,7 @@
 
       const dur = (studentVideoDuration > 0) ? studentVideoDuration : (rawStudentVideoDuration || 60);
       const block = document.createElement('div');
-      const isSelected = (selectedTimelineItem && selectedTimelineItem.type === 'student');
+      const isSelected = isTimelineItemSelected('student', 'student_video');
       block.className = `timeline-block block-student-video ${isSelected ? 'selected-clip' : ''}`;
       block.id = 'timelineStudentVideoBlock';
       const leftPx = (studentTimeOffset || 0) * timelineZoomPxPerSec;
@@ -314,7 +334,7 @@
       `;
 
       block.addEventListener('click', (e) => {
-        selectTimelineItem('student', 'student_video');
+        selectTimelineItem('student', 'student_video', e.shiftKey);
       });
     // Helper to get touch or mouse client coordinates across mobile & desktop
     function getPointerClientX(e) {
@@ -453,7 +473,7 @@
 
         // 2. Timeline Track Block
         const block = document.createElement('div');
-        const isSelected = selectedTimelineItem && selectedTimelineItem.type === 'media' && selectedTimelineItem.id === slot.id;
+        const isSelected = isTimelineItemSelected('media', slot.id);
         block.className = `timeline-block block-media ${isSelected ? 'selected-clip' : ''}`;
         block.id = `media_block_${slot.id}`;
         block.style.left = `${slot.startSec * timelineZoomPxPerSec}px`;
@@ -463,7 +483,122 @@
 
         block.addEventListener('click', (e) => {
           e.stopPropagation();
-          selectTimelineItem('media', slot.id);
+          if (activeTimelineTool === 'razor') {
+            selectTimelineItem('media', slot.id, e.shiftKey);
+            saveTimelineState('Split Clip');
+            splitSlotAtPlayhead();
+            return;
+          }
+          if (activeTimelineTool === 'zoom') {
+            document.getElementById('btnZoomIn')?.click();
+            return;
+          }
+          if (activeTimelineTool === 'track-select') {
+            selectedTimelineItems = [];
+            mediaSlots.filter(item => item.startSec >= slot.startSec).forEach(item => {
+              selectedTimelineItems.push({ type: 'media', id: item.id });
+            });
+            selectedTimelineItem = selectedTimelineItems[selectedTimelineItems.length - 1] || null;
+            renderTimelineTrackBlocks();
+            return;
+          }
+          if (activeTimelineTool === 'ripple' || activeTimelineTool === 'trim') {
+            selectTimelineItem('media', slot.id, e.shiftKey);
+            saveTimelineState('Timeline Trim Tool');
+            if (activeTimelineTool === 'ripple') rippleTrimLeft();
+            else rippleTrimRight();
+            return;
+          }
+          if (activeTimelineTool === 'rate') {
+            selectTimelineItem('media', slot.id, e.shiftKey);
+            togglePlaybackSpeed();
+            return;
+          }
+          if (activeTimelineTool === 'rolling') {
+            selectTimelineItem('media', slot.id, e.shiftKey);
+            const at = Math.round(previewCurrentSec * 10) / 10;
+            const idx = mediaSlots.findIndex(item => item.id === slot.id);
+            if (idx > 0 && Math.abs(at - slot.startSec) <= Math.abs(at - slot.endSec)) {
+              const prev = mediaSlots[idx - 1];
+              const clamped = Math.max(prev.startSec + 0.2, Math.min(slot.endSec - 0.2, at));
+              saveTimelineState('Rolling Edit');
+              prev.endSec = clamped;
+              slot.startSec = clamped;
+              renderTimelineTrackBlocks();
+              try { render(previewCurrentSec); } catch(err) {}
+              showToast(`↔️ [Rolling] Đã cuộn điểm cắt tới ${clamped}s`);
+            } else if (idx >= 0 && idx < mediaSlots.length - 1) {
+              const next = mediaSlots[idx + 1];
+              const clamped = Math.max(slot.startSec + 0.2, Math.min(next.endSec - 0.2, at));
+              saveTimelineState('Rolling Edit');
+              slot.endSec = clamped;
+              next.startSec = clamped;
+              renderTimelineTrackBlocks();
+              try { render(previewCurrentSec); } catch(err) {}
+              showToast(`↔️ [Rolling] Đã cuộn điểm cắt tới ${clamped}s`);
+            } else {
+              showToast('⚠️ Cần clip liền kề để thực hiện Rolling Edit.');
+            }
+            return;
+          }
+          if (activeTimelineTool === 'slip' || activeTimelineTool === 'slide') {
+            selectTimelineItem('media', slot.id, e.shiftKey);
+            nudgeSelectedItems(e.shiftKey ? -5 : 5);
+            showToast(`🎞️ [${activeTimelineTool.toUpperCase()}] Đã dịch chuyển clip ${slot.title}`);
+            return;
+          }
+          selectTimelineItem('media', slot.id, e.shiftKey);
+        });
+
+        block.addEventListener('pointerdown', event => {
+          if (!event.altKey || event.button !== 0 || !trackMediaContent) return;
+          event.preventDefault();
+          event.stopPropagation();
+          const timelineScroll = document.getElementById('timelineScrollArea');
+          const grabOffset = event.clientX - block.getBoundingClientRect().left;
+          const ghost = document.createElement('div');
+          ghost.className = `${block.className} is-dragging`;
+          ghost.textContent = `${slot.fileName || slot.title} (Bản sao)`;
+          ghost.style.cssText = block.style.cssText;
+          ghost.style.opacity = '0.72';
+          ghost.style.pointerEvents = 'none';
+          ghost.style.border = '1px dashed #5EEAD4';
+          ghost.style.zIndex = '10';
+          trackMediaContent.appendChild(ghost);
+          let nextStartSec = slot.startSec;
+          let didMove = false;
+          const move = moveEvent => {
+            const rect = trackMediaContent.getBoundingClientRect();
+            const scrollLeft = timelineScroll ? timelineScroll.scrollLeft : 0;
+            const leftPx = Math.max(0, moveEvent.clientX - rect.left + scrollLeft - grabOffset);
+            nextStartSec = Math.round((leftPx / timelineZoomPxPerSec) * 10) / 10;
+            ghost.style.left = `${nextStartSec * timelineZoomPxPerSec}px`;
+            if (Math.abs(moveEvent.clientX - event.clientX) > 3) didMove = true;
+          };
+          const end = endEvent => {
+            window.removeEventListener('pointermove', move);
+            window.removeEventListener('pointerup', end);
+            window.removeEventListener('pointercancel', end);
+            ghost.remove();
+            if (!didMove || endEvent.type === 'pointercancel') return;
+            saveTimelineState('Alt-drag Duplicate Clip');
+            const duration = slot.endSec - slot.startSec;
+            const copy = {
+              ...slot,
+              id: `slot_${Date.now()}`,
+              title: `${slot.title} (Bản sao)`,
+              startSec: nextStartSec,
+              endSec: nextStartSec + duration
+            };
+            mediaSlots.push(copy);
+            mediaSlots.sort((a, b) => a.startSec - b.startSec);
+            totalDurationSec = Math.max(totalDurationSec, copy.endSec);
+            renderTimelineTrackBlocks();
+            selectTimelineItem('media', copy.id);
+          };
+          window.addEventListener('pointermove', move);
+          window.addEventListener('pointerup', end, { once: true });
+          window.addEventListener('pointercancel', end, { once: true });
         });
 
         trackMediaContent.appendChild(block);
@@ -695,14 +830,14 @@
       soundFxTimeline.forEach((inst) => {
         const libObj = soundLibrary.find(x => x.id === inst.sfxId) || customSfxList.find(x => x.id === inst.sfxId) || { name: inst.sfxId };
         const block = document.createElement('div');
-        const isSelected = selectedTimelineItem && selectedTimelineItem.type === 'sfx' && selectedTimelineItem.id === inst.id;
+        const isSelected = isTimelineItemSelected('sfx', inst.id);
         block.className = `timeline-block block-sfx ${inst.muted || !enableSoundFX ? 'block-muted' : ''} ${isSelected ? 'selected-clip' : ''}`;
         block.id = `sfx_inst_${inst.id}`;
         block.style.left = `${inst.timeSec * timelineZoomPxPerSec}px`;
 
         block.addEventListener('click', (e) => {
           e.stopPropagation();
-          selectTimelineItem('sfx', inst.id);
+          selectTimelineItem('sfx', inst.id, e.shiftKey);
         });
 
         block.innerHTML = `
@@ -987,6 +1122,8 @@
     }
 
     let isTimelineScrubbing = false;
+    let scrubSeekRafPending = false;
+
     function handleTimelineScrub(e) {
       const clientX = getPointerClientX(e);
       if (clientX === undefined || isNaN(clientX)) return;
@@ -996,16 +1133,31 @@
       previewCurrentSec = targetSec;
       lastKnownPlaybackClipIdx = -1;
       lastAnimTimestamp = performance.now();
+
+      // 1. Cập nhật vị trí playhead ngay lập tức (0ms latency, mượt mà 60/120Hz)
       updatePlayheadPosition(previewCurrentSec);
       if (playbackTimeDisplay) {
         playbackTimeDisplay.textContent = `${formatTimePrecise(previewCurrentSec)} / ${formatTimePrecise(totalDurationSec)}`;
       }
-      if (studentVideoElem && (studentVideoDuration > 0 || rawStudentVideoDuration > 0)) {
-        try {
-          studentVideoElem.currentTime = getStudentVideoPlaybackTime(previewCurrentSec);
-        } catch(eScrub) {}
+
+      // 2. Throttled Video Seek qua RAF để chống nghẽn decoder phần cứng
+      if (!scrubSeekRafPending) {
+        scrubSeekRafPending = true;
+        requestAnimationFrame(() => {
+          scrubSeekRafPending = false;
+          if (studentVideoElem && (studentVideoDuration > 0 || rawStudentVideoDuration > 0)) {
+            const vidTarget = getStudentVideoPlaybackTime(previewCurrentSec);
+            if (Math.abs(studentVideoElem.currentTime - vidTarget) > 0.04) {
+              if (studentVideoElem.fastSeek) {
+                try { studentVideoElem.fastSeek(vidTarget); } catch(eFast) { studentVideoElem.currentTime = vidTarget; }
+              } else {
+                studentVideoElem.currentTime = vidTarget;
+              }
+            }
+          }
+          requestPreviewRender(previewCurrentSec);
+        });
       }
-      try { render(previewCurrentSec); } catch(err) {}
     }
 
     timelineTracksContainer.addEventListener('mousedown', (e) => {
@@ -1038,17 +1190,23 @@
       }
     }, { passive: false });
 
-    window.addEventListener('mouseup', () => {
-      isTimelineScrubbing = false;
-    });
+    const endTimelineScrub = () => {
+      if (isTimelineScrubbing) {
+        isTimelineScrubbing = false;
+        scrubSeekRafPending = false;
+        // Keyframe-accurate seek khi nhả chuột
+        if (studentVideoElem && (studentVideoDuration > 0 || rawStudentVideoDuration > 0)) {
+          try {
+            studentVideoElem.currentTime = getStudentVideoPlaybackTime(previewCurrentSec);
+          } catch(e) {}
+        }
+        try { render(previewCurrentSec); } catch(err) {}
+      }
+    };
 
-    window.addEventListener('touchend', () => {
-      isTimelineScrubbing = false;
-    });
-
-    window.addEventListener('touchcancel', () => {
-      isTimelineScrubbing = false;
-    });
+    window.addEventListener('mouseup', endTimelineScrub);
+    window.addEventListener('touchend', endTimelineScrub);
+    window.addEventListener('touchcancel', endTimelineScrub);
 
     if (btnTimelinePlayPause) {
       btnTimelinePlayPause.addEventListener('click', () => {
@@ -1067,7 +1225,10 @@
           lastAnimTimestamp = performance.now();
           if (studentVideoElem && (studentVideoDuration > 0 || rawStudentVideoDuration > 0)) {
             try {
-              studentVideoElem.currentTime = getStudentVideoPlaybackTime(previewCurrentSec);
+              const targetTime = getStudentVideoPlaybackTime(previewCurrentSec);
+              if (Math.abs(studentVideoElem.currentTime - targetTime) > 0.08) {
+                studentVideoElem.currentTime = targetTime;
+              }
               const p = studentVideoElem.play();
               if (p && typeof p.catch === 'function') {
                 p.catch(() => {
@@ -1079,10 +1240,10 @@
               }
             } catch(ePl) {}
           }
-          if (aiDubAudio) {
+          if (window.aiDubAudio) {
             try {
-              aiDubAudio.currentTime = previewCurrentSec;
-              aiDubAudio.play().catch(() => {});
+              window.aiDubAudio.currentTime = previewCurrentSec;
+              window.aiDubAudio.play().catch(() => {});
             } catch(eAi) {}
           }
         } else {
@@ -1091,8 +1252,8 @@
           if (studentVideoElem && !studentVideoElem.paused) {
             studentVideoElem.pause();
           }
-          if (aiDubAudio && !aiDubAudio.paused) {
-            try { aiDubAudio.pause(); } catch(eAi) {}
+          if (window.aiDubAudio && !window.aiDubAudio.paused) {
+            try { window.aiDubAudio.pause(); } catch(eAi) {}
           }
         }
       });
@@ -1111,10 +1272,10 @@
             }
           } catch(eRs) {}
         }
-        if (aiDubAudio) {
+        if (window.aiDubAudio) {
           try {
-            aiDubAudio.currentTime = 0;
-            if (!isTimelinePlaying) aiDubAudio.pause();
+            window.aiDubAudio.currentTime = 0;
+            if (!isTimelinePlaying) window.aiDubAudio.pause();
           } catch(eAi) {}
         }
         updatePlayheadPosition(0);
@@ -1143,16 +1304,30 @@
     // CAPCUT PC STYLE NLE TIMELINE TOOLS & SHORTCUTS
     // ----------------------------------------------------
     let selectedTimelineItem = null; // { type: 'student' | 'media' | 'sub' | 'sfx', id: ... }
+    let selectedTimelineItems = [];
+    let timelineClipboard = [];
+    let activeTimelineTool = 'select';
+    let reversePlaybackTimer = null;
+    let timelineMarkIn = null;
+    let timelineMarkOut = null;
 
-    function selectTimelineItem(type, id) {
+    function isTimelineItemSelected(type, id) {
+      return selectedTimelineItems.some(item => item.type === type && String(item.id) === String(id));
+    }
+
+    function selectTimelineItem(type, id, additive = false) {
       selectedTimelineItem = { type, id };
+      if (!additive) selectedTimelineItems = [];
+      if (!isTimelineItemSelected(type, id)) selectedTimelineItems.push({ type, id });
       document.querySelectorAll('.timeline-block').forEach(b => b.classList.remove('selected-clip'));
-      let el = null;
-      if (type === 'student') el = document.getElementById('timelineStudentVideoBlock');
-      else if (type === 'media') el = document.getElementById(`media_block_${id}`);
-      else if (type === 'sub') el = document.getElementById(`sub_block_${id}`);
-      else if (type === 'sfx') el = document.getElementById(`sfx_inst_${id}`);
-      if (el) el.classList.add('selected-clip');
+      selectedTimelineItems.forEach(item => {
+        let el = null;
+        if (item.type === 'student') el = document.getElementById('timelineStudentVideoBlock');
+        else if (item.type === 'media') el = document.getElementById(`media_block_${item.id}`);
+        else if (item.type === 'sub') el = document.getElementById(`sub_block_${item.id}`);
+        else if (item.type === 'sfx') el = document.getElementById(`sfx_inst_${item.id}`);
+        if (el) el.classList.add('selected-clip');
+      });
 
       if (type === 'student') {
         const btnCutout = document.getElementById('btnTimelineAutoCutout');
@@ -1171,6 +1346,7 @@
 
     function clearTimelineSelection() {
       selectedTimelineItem = null;
+      selectedTimelineItems = [];
       document.querySelectorAll('.timeline-block').forEach(b => b.classList.remove('selected-clip'));
     }
 
@@ -1215,40 +1391,272 @@
       showToast(`✂️ Đã cắt clip tại giây ${currentSec}s (Phím C/Ctrl+B)!`);
     }
 
-    // 2. Xóa clip/phụ đề đang chọn (Phím Delete / Backspace)
-    function deleteSelectedTimelineItem() {
-      if (!selectedTimelineItem) {
+    // 2. Xóa một hoặc nhiều clip/phụ đề đang chọn (Phím Delete / Backspace)
+    function deleteSelectedTimelineItem(ripple = false) {
+      const selected = selectedTimelineItems.length
+        ? [...selectedTimelineItems]
+        : (selectedTimelineItem ? [selectedTimelineItem] : []);
+      if (!selected.length) {
         showToast('⚠️ Hãy nhấp chọn một clip trên timeline trước khi xóa (hoặc dùng phím Del)');
         return;
       }
 
-      if (selectedTimelineItem.type === 'media') {
-        if (mediaSlots.length <= 1) {
-          showToast('⚠️ Cần giữ ít nhất 1 clip media trong danh sách!');
-          return;
-        }
-        mediaSlots = mediaSlots.filter(s => s.id !== selectedTimelineItem.id);
-        clearTimelineSelection();
-        syncDurationUI();
-        renderTimelineTrackBlocks();
-        try { render(previewCurrentSec); } catch(e) {}
-        showToast('🗑️ Đã xóa clip media khỏi timeline!');
-      } else if (selectedTimelineItem.type === 'sub') {
-        const sub = subtitlesList.find(s => s.id === selectedTimelineItem.id);
-        if (sub) {
-          sub.text = '';
-          sub.hidden = true;
-          clearTimelineSelection();
-          renderSubtitlesUI();
-          try { render(previewCurrentSec); } catch(e) {}
-          showToast('🗑️ Đã xóa nội dung phụ đề!');
-        }
-      } else if (selectedTimelineItem.type === 'sfx') {
-        soundFxTimeline = soundFxTimeline.filter(s => s.id !== selectedTimelineItem.id);
-        clearTimelineSelection();
-        renderSoundFXUI();
-        showToast('🗑️ Đã xóa hiệu ứng âm thanh khỏi timeline!');
+      const selectedMedia = selected
+        .filter(item => item.type === 'media')
+        .map(item => mediaSlots.find(slot => slot.id === item.id))
+        .filter(Boolean)
+        .sort((a, b) => a.startSec - b.startSec);
+      const removeMediaIds = new Set(selectedMedia.map(slot => slot.id));
+      if (removeMediaIds.size >= mediaSlots.length && mediaSlots.length > 0) {
+        removeMediaIds.delete(mediaSlots[mediaSlots.length - 1].id);
+        showToast('⚠️ Cần giữ lại ít nhất một clip media.');
       }
+
+      if (ripple && removeMediaIds.size) {
+        const removed = selectedMedia.filter(slot => removeMediaIds.has(slot.id));
+        const durationBefore = totalDurationSec;
+        const removedDuration = removed.reduce((sum, slot) => sum + slot.endSec - slot.startSec, 0);
+        const shiftTime = timeSec => removed.reduce((shift, slot) =>
+          timeSec >= slot.endSec ? shift + slot.endSec - slot.startSec : shift, 0);
+        mediaSlots.forEach(slot => {
+          if (!removeMediaIds.has(slot.id)) {
+            const shift = shiftTime(slot.startSec);
+            slot.startSec = Math.max(0, slot.startSec - shift);
+            slot.endSec = Math.max(slot.startSec + 0.1, slot.endSec - shift);
+          }
+        });
+        subtitlesList.forEach(subtitle => {
+          if (!subtitle.hidden) {
+            const shift = shiftTime(subtitle.startSec);
+            subtitle.startSec = Math.max(0, subtitle.startSec - shift);
+            subtitle.endSec = Math.max(subtitle.startSec, subtitle.endSec - shift);
+          }
+        });
+        soundFxTimeline.forEach(effect => {
+          effect.timeSec = Math.max(0, effect.timeSec - shiftTime(effect.timeSec));
+        });
+        totalDurationSec = Math.max(0.1, durationBefore - removedDuration);
+      }
+      mediaSlots = mediaSlots.filter(slot => !removeMediaIds.has(slot.id));
+
+      const subtitleIds = new Set(selected.filter(item => item.type === 'sub').map(item => String(item.id)));
+      subtitlesList.forEach(subtitle => {
+        if (subtitleIds.has(String(subtitle.id))) {
+          subtitle.text = '';
+          subtitle.hidden = true;
+        }
+      });
+      const sfxIds = new Set(selected.filter(item => item.type === 'sfx').map(item => String(item.id)));
+      soundFxTimeline = soundFxTimeline.filter(effect => !sfxIds.has(String(effect.id)));
+      if (selected.some(item => item.type === 'student')) {
+        document.getElementById('btnClearStudentVideo')?.click();
+      }
+
+      clearTimelineSelection();
+      syncDurationUI();
+      renderTimelineTrackBlocks();
+      renderSubtitlesUI();
+      renderSoundFXUI();
+      try { render(previewCurrentSec); } catch(e) {}
+      showToast(ripple ? '🗑️ Đã ripple-delete các mục đang chọn.' : '🗑️ Đã xóa các mục đang chọn.');
+    }
+
+    function selectAllTimelineItems() {
+      selectedTimelineItems = [
+        ...(studentVideoElem ? [{ type: 'student', id: 'student_video' }] : []),
+        ...mediaSlots.map(slot => ({ type: 'media', id: slot.id })),
+        ...subtitlesList.filter(subtitle => !subtitle.hidden).map(subtitle => ({ type: 'sub', id: subtitle.id })),
+        ...soundFxTimeline.map(effect => ({ type: 'sfx', id: effect.id }))
+      ];
+      selectedTimelineItem = selectedTimelineItems[selectedTimelineItems.length - 1] || null;
+      document.querySelectorAll('.timeline-block').forEach(block => block.classList.add('selected-clip'));
+      showToast(`Đã chọn ${selectedTimelineItems.length} mục trên timeline.`);
+    }
+
+    function copySelectedTimelineItems() {
+      const selected = selectedTimelineItems.length
+        ? selectedTimelineItems
+        : (selectedTimelineItem ? [selectedTimelineItem] : []);
+      timelineClipboard = selected.map(item => {
+        if (item.type === 'media') {
+          const value = mediaSlots.find(slot => slot.id === item.id);
+          return value ? { type: 'media', value: { ...value } } : null;
+        }
+        if (item.type === 'sub') {
+          const value = subtitlesList.find(subtitle => subtitle.id === item.id);
+          return value ? { type: 'sub', value: { ...value } } : null;
+        }
+        if (item.type === 'sfx') {
+          const value = soundFxTimeline.find(effect => effect.id === item.id);
+          return value ? { type: 'sfx', value: { ...value } } : null;
+        }
+        return null;
+      }).filter(Boolean);
+      if (!timelineClipboard.length) showToast('Chọn clip, phụ đề hoặc SFX trước khi copy.');
+      else showToast(`Đã copy ${timelineClipboard.length} mục.`);
+    }
+
+    function pasteTimelineItems() {
+      if (!timelineClipboard.length) {
+        showToast('Clipboard timeline đang trống.');
+        return;
+      }
+      saveTimelineState('Paste Timeline Items');
+      const offsets = {};
+      ['media', 'sub', 'sfx'].forEach(type => {
+        const values = timelineClipboard.filter(item => item.type === type).map(item => item.value);
+        offsets[type] = values.length
+          ? Math.min(...values.map(item => type === 'sfx' ? item.timeSec : item.startSec))
+          : 0;
+      });
+      const pasted = [];
+      timelineClipboard.forEach((item, index) => {
+        const value = item.value;
+        const idSuffix = `${Date.now()}_${index}`;
+        if (item.type === 'media') {
+          const startSec = previewCurrentSec + value.startSec - offsets.media;
+          const duration = value.endSec - value.startSec;
+          const copy = {
+            ...value,
+            id: `slot_${idSuffix}`,
+            title: `${value.title} (Bản sao)`,
+            startSec,
+            endSec: startSec + duration
+          };
+          mediaSlots.push(copy);
+          pasted.push({ type: 'media', id: copy.id });
+          totalDurationSec = Math.max(totalDurationSec, copy.endSec);
+        } else if (item.type === 'sub') {
+          const startSec = previewCurrentSec + value.startSec - offsets.sub;
+          const copy = {
+            ...value,
+            id: Math.max(0, ...subtitlesList.map(subtitle => Number(subtitle.id) || 0)) + 1,
+            startSec,
+            endSec: startSec + (value.endSec - value.startSec)
+          };
+          subtitlesList.push(copy);
+          pasted.push({ type: 'sub', id: copy.id });
+        } else if (item.type === 'sfx') {
+          const copy = {
+            ...value,
+            id: `sfx_${idSuffix}`,
+            timeSec: Math.max(0, previewCurrentSec + value.timeSec - offsets.sfx)
+          };
+          soundFxTimeline.push(copy);
+          pasted.push({ type: 'sfx', id: copy.id });
+        }
+      });
+      selectedTimelineItems = pasted;
+      selectedTimelineItem = pasted[pasted.length - 1] || null;
+      mediaSlots.sort((a, b) => a.startSec - b.startSec);
+      soundFxTimeline.sort((a, b) => a.timeSec - b.timeSec);
+      syncDurationUI();
+      renderTimelineTrackBlocks();
+      renderSubtitlesUI();
+      renderSoundFXUI();
+      showToast(`Đã paste ${pasted.length} mục tại playhead.`);
+    }
+
+    function splitAllTracksAtPlayhead() {
+      const at = Math.max(0, previewCurrentSec);
+      const mediaToSplit = mediaSlots.filter(slot => slot.startSec < at && slot.endSec > at);
+      const subtitlesToSplit = subtitlesList.filter(subtitle =>
+        !subtitle.hidden && subtitle.startSec < at && subtitle.endSec > at
+      );
+      if (!mediaToSplit.length && !subtitlesToSplit.length) {
+        showToast('Không có clip hoặc phụ đề nào chạy qua playhead để split.');
+        return;
+      }
+      saveTimelineState('Split All Tracks');
+      let splitCount = 0;
+      for (let index = 0; index < mediaSlots.length; index++) {
+        const slot = mediaSlots[index];
+        if (slot.startSec < at && slot.endSec > at) {
+          const second = {
+            ...slot,
+            id: `slot_${Date.now()}_${index}`,
+            title: `${slot.title} (Phần 2)`,
+            startSec: at
+          };
+          slot.endSec = at;
+          mediaSlots.splice(index + 1, 0, second);
+          splitCount++;
+          index++;
+        }
+      }
+      let nextSubtitleId = Math.max(0, ...subtitlesList.map(subtitle => Number(subtitle.id) || 0)) + 1;
+      subtitlesList.forEach(subtitle => {
+        if (!subtitle.hidden && subtitle.startSec < at && subtitle.endSec > at) {
+          const second = { ...subtitle, id: nextSubtitleId++, startSec: at };
+          subtitle.endSec = at;
+          subtitlesList.push(second);
+          splitCount++;
+        }
+      });
+      renderTimelineTrackBlocks();
+      renderSubtitlesUI();
+      showToast(`Đã split ${splitCount} mục tại playhead.`);
+    }
+
+    function nudgeSelectedItems(frameCount) {
+      if (!selectedTimelineItems.length && selectedTimelineItem) {
+        selectedTimelineItems = [selectedTimelineItem];
+      }
+      if (!selectedTimelineItems.length) {
+        showToast('Chọn clip trước khi di chuyển.');
+        return;
+      }
+      saveTimelineState('Nudge Timeline Items');
+      const delta = frameCount / 30;
+      selectedTimelineItems.forEach(item => {
+        if (item.type === 'media') {
+          const slot = mediaSlots.find(value => value.id === item.id);
+          if (slot) {
+            const duration = slot.endSec - slot.startSec;
+            slot.startSec = Math.max(0, slot.startSec + delta);
+            slot.endSec = slot.startSec + duration;
+            totalDurationSec = Math.max(totalDurationSec, slot.endSec);
+          }
+        } else if (item.type === 'sub') {
+          const subtitle = subtitlesList.find(value => value.id === item.id);
+          if (subtitle) {
+            const duration = subtitle.endSec - subtitle.startSec;
+            subtitle.startSec = Math.max(0, subtitle.startSec + delta);
+            subtitle.endSec = subtitle.startSec + duration;
+          }
+        } else if (item.type === 'sfx') {
+          const effect = soundFxTimeline.find(value => value.id === item.id);
+          if (effect) effect.timeSec = Math.max(0, effect.timeSec + delta);
+        } else if (item.type === 'student') {
+          studentTimeOffset = Math.max(0, studentTimeOffset + delta);
+        }
+      });
+      mediaSlots.sort((a, b) => a.startSec - b.startSec);
+      syncDurationUI();
+      renderTimelineTrackBlocks();
+      renderSubtitlesUI();
+      renderSoundFXUI();
+    }
+
+    function seekByFrames(frameCount) {
+      previewCurrentSec = Math.max(
+        0,
+        Math.min(totalDurationSec, previewCurrentSec + frameCount / 30)
+      );
+      updatePlayheadPosition(previewCurrentSec);
+      if (playbackTimeDisplay) {
+        playbackTimeDisplay.textContent = `${formatTimePrecise(previewCurrentSec)} / ${formatTimePrecise(totalDurationSec)}`;
+      }
+      if (studentVideoElem && (studentVideoDuration > 0 || rawStudentVideoDuration > 0)) {
+        const target = getStudentVideoPlaybackTime(previewCurrentSec);
+        try {
+          if (studentVideoElem.fastSeek) studentVideoElem.fastSeek(target);
+          else studentVideoElem.currentTime = target;
+        } catch(error) {
+          studentVideoElem.currentTime = target;
+        }
+      }
+      try { render(previewCurrentSec); } catch(error) {}
     }
 
     // 3. Tự động cân đối thời lượng các clip khớp thời gian tổng
@@ -1409,6 +1817,10 @@
     const MAX_TIMELINE_HISTORY = 30;
 
     function saveTimelineState(actionDesc) {
+      if (typeof pushUndoState === 'function') {
+        pushUndoState(actionDesc);
+        return;
+      }
       try {
         const snap = JSON.stringify(mediaSlots.map(s => ({
           id: s.id,
@@ -1434,6 +1846,10 @@
     }
 
     function undoTimeline() {
+      if (typeof executeUndo === 'function') {
+        executeUndo();
+        return;
+      }
       if (timelineHistoryIndex > 0) {
         timelineHistoryIndex--;
         restoreTimelineState(timelineHistoryStack[timelineHistoryIndex]);
@@ -1444,6 +1860,10 @@
     }
 
     function redoTimeline() {
+      if (typeof executeRedo === 'function') {
+        executeRedo();
+        return;
+      }
       if (timelineHistoryIndex < timelineHistoryStack.length - 1) {
         timelineHistoryIndex++;
         restoreTimelineState(timelineHistoryStack[timelineHistoryIndex]);
@@ -1637,6 +2057,11 @@
         if (playbackTimeDisplay) {
           playbackTimeDisplay.textContent = `${formatTimePrecise(previewCurrentSec)} / ${formatTimePrecise(totalDurationSec)}`;
         }
+        if (studentVideoElem && (studentVideoDuration > 0 || rawStudentVideoDuration > 0)) {
+          try {
+            studentVideoElem.currentTime = getStudentVideoPlaybackTime(previewCurrentSec);
+          } catch(e) {}
+        }
         try { render(previewCurrentSec); } catch(e) {}
         showToast(`⏭️ Nhảy tới điểm cắt: ${formatTimePrecise(previewCurrentSec)} (Phím ↓)`);
       }
@@ -1655,19 +2080,245 @@
         if (playbackTimeDisplay) {
           playbackTimeDisplay.textContent = `${formatTimePrecise(previewCurrentSec)} / ${formatTimePrecise(totalDurationSec)}`;
         }
+        if (studentVideoElem && (studentVideoDuration > 0 || rawStudentVideoDuration > 0)) {
+          try {
+            studentVideoElem.currentTime = getStudentVideoPlaybackTime(previewCurrentSec);
+          } catch(e) {}
+        }
         try { render(previewCurrentSec); } catch(e) {}
         showToast(`⏮️ Nhảy lùi điểm cắt: ${formatTimePrecise(previewCurrentSec)} (Phím ↑)`);
       }
     }
 
-    // MASTER GLOBAL CAPCUT KEYBOARD SHORTCUTS LISTENER
+    function renderTimelineInOutRange() {
+      if (!timelineRuler) return;
+      let rangeEl = document.getElementById('timelineInOutRange');
+      if (timelineMarkIn === null && timelineMarkOut === null) {
+        if (rangeEl) rangeEl.remove();
+        return;
+      }
+      const startSec = timelineMarkIn !== null ? timelineMarkIn : 0;
+      const endSec = timelineMarkOut !== null ? timelineMarkOut : totalDurationSec;
+      const leftSec = Math.max(0, Math.min(startSec, endSec));
+      const widthSec = Math.max(0.05, Math.abs(endSec - startSec));
+      if (!rangeEl) {
+        rangeEl = document.createElement('div');
+        rangeEl.id = 'timelineInOutRange';
+        rangeEl.style.cssText = 'position:absolute;top:0;bottom:0;background:rgba(56,189,248,0.18);border-left:2px solid #38BDF8;border-right:2px solid #F59E0B;pointer-events:none;z-index:1;';
+        timelineRuler.appendChild(rangeEl);
+      }
+      rangeEl.style.left = `${leftSec * timelineZoomPxPerSec}px`;
+      rangeEl.style.width = `${widthSec * timelineZoomPxPerSec}px`;
+    }
+
+    function setActiveTimelineTool(tool) {
+      activeTimelineTool = tool;
+      const panel = document.getElementById('bottomTimelinePanel');
+      if (panel) panel.dataset.activeTool = tool;
+      showToast(`Timeline tool: ${tool.replace('-', ' ')}`);
+    }
+
+    function startReversePlayback() {
+      if (reversePlaybackTimer) return;
+      if (isTimelinePlaying && btnTimelinePlayPause) btnTimelinePlayPause.click();
+      reversePlaybackTimer = window.setInterval(() => {
+        seekByFrames(-Math.max(1, Math.round(30 * 0.08 * timelineSpeedMultiplier)));
+        if (previewCurrentSec <= 0) {
+          window.clearInterval(reversePlaybackTimer);
+          reversePlaybackTimer = null;
+        }
+      }, 80);
+      showToast('Playing in reverse.');
+    }
+
+    function stopTimelinePlayback() {
+      if (reversePlaybackTimer) {
+        window.clearInterval(reversePlaybackTimer);
+        reversePlaybackTimer = null;
+      }
+      if (isTimelinePlaying && btnTimelinePlayPause) btnTimelinePlayPause.click();
+    }
+
+    function runTextCommand(commandId) {
+      const editor = document.activeElement;
+      if (!editor || !editor.isContentEditable) return;
+      if (commandId === 'textBold') document.execCommand('bold');
+      else if (commandId === 'textItalic') document.execCommand('italic');
+      else if (commandId === 'textLarger') document.execCommand('fontSize', false, '5');
+      else if (commandId === 'textSmaller') document.execCommand('fontSize', false, '3');
+    }
+
+    if (timelineScrollArea) {
+      timelineScrollArea.addEventListener('pointerdown', event => {
+        if (activeTimelineTool !== 'hand' || event.button !== 0 || event.target.closest('.timeline-block')) return;
+        const startX = event.clientX;
+        const initialScroll = timelineScrollArea.scrollLeft;
+        const move = moveEvent => {
+          timelineScrollArea.scrollLeft = initialScroll - (moveEvent.clientX - startX);
+        };
+        const end = () => {
+          window.removeEventListener('pointermove', move);
+          window.removeEventListener('pointerup', end);
+          window.removeEventListener('pointercancel', end);
+        };
+        window.addEventListener('pointermove', move);
+        window.addEventListener('pointerup', end, { once: true });
+        window.addEventListener('pointercancel', end, { once: true });
+        event.preventDefault();
+      });
+    }
+
+    window.Talk11KeyboardShortcuts?.registerActions({
+      delete: () => { saveTimelineState('Delete Selected Item'); deleteSelectedTimelineItem(); },
+      copy: copySelectedTimelineItems,
+      paste: pasteTimelineItems,
+      cut: () => { copySelectedTimelineItems(); saveTimelineState('Cut Selected Items'); deleteSelectedTimelineItem(); },
+      undo: undoTimeline,
+      redo: redoTimeline,
+      selectAll: selectAllTimelineItems,
+      save: () => document.getElementById('btnSaveProjectJSON')?.click(),
+      cancel: () => {
+        if (isPickingKeyColor) {
+          isPickingKeyColor = false;
+          canvas.style.cursor = 'default';
+          showToast('Đã hủy hút màu nền');
+          return;
+        }
+        const openModals = document.querySelectorAll('.modal-backdrop.show');
+        if (openModals.length) openModals.forEach(item => item.classList.remove('show'));
+        else clearTimelineSelection();
+      },
+      confirm: () => {
+        const dialog = document.querySelector('.modal-backdrop.show');
+        const button = dialog?.querySelector('[data-shortcut-default], .btn-primary:not(:disabled)');
+        button?.click();
+      },
+      playPause: () => {
+        if (reversePlaybackTimer) stopTimelinePlayback();
+        else btnTimelinePlayPause?.click();
+      },
+      bladeTool: () => setActiveTimelineTool('razor'),
+      selectionTool: () => setActiveTimelineTool('select'),
+      rippleTool: () => setActiveTimelineTool('ripple'),
+      rateTool: () => setActiveTimelineTool('rate'),
+      trimTool: () => setActiveTimelineTool('trim'),
+      textTool: () => document.getElementById('btnOpenAutoScriptModal')?.click(),
+      trackSelectTool: () => setActiveTimelineTool('track-select'),
+      rollingTool: () => setActiveTimelineTool('rolling'),
+      slipTool: () => setActiveTimelineTool('slip'),
+      slideTool: () => setActiveTimelineTool('slide'),
+      handTool: () => setActiveTimelineTool('hand'),
+      zoomTool: () => setActiveTimelineTool('zoom'),
+      framePrev: () => seekByFrames(-1),
+      frameNext: () => seekByFrames(1),
+      editPrev: jumpToPrevCutPoint,
+      editNext: jumpToNextCutPoint,
+      timelineStart: () => document.getElementById('btnTimelineRestart')?.click(),
+      timelineEnd: () => {
+        previewCurrentSec = totalDurationSec;
+        seekByFrames(0);
+      },
+      pagePrev: jumpToPrevCutPoint,
+      pageNext: jumpToNextCutPoint,
+      zoomIn: () => document.getElementById('btnZoomIn')?.click(),
+      zoomOut: () => document.getElementById('btnZoomOut')?.click(),
+      playReverse: startReversePlayback,
+      playStop: stopTimelinePlayback,
+      playForward: () => {
+        if (reversePlaybackTimer) stopTimelinePlayback();
+        if (!isTimelinePlaying) btnTimelinePlayPause?.click();
+      },
+      playSlower: () => {
+        timelineSpeedMultiplier = 0.5;
+        if (studentVideoElem) studentVideoElem.playbackRate = timelineSpeedMultiplier;
+        if (!isTimelinePlaying) btnTimelinePlayPause?.click();
+      },
+      playFaster: togglePlaybackSpeed,
+      markIn: () => {
+        timelineMarkIn = previewCurrentSec;
+        window.talk11TimelineRange = { in: timelineMarkIn, out: timelineMarkOut };
+        renderTimelineInOutRange();
+        showToast(`Mark In: ${formatTimePrecise(timelineMarkIn)}`);
+      },
+      markOut: () => {
+        timelineMarkOut = previewCurrentSec;
+        window.talk11TimelineRange = { in: timelineMarkIn, out: timelineMarkOut };
+        renderTimelineInOutRange();
+        showToast(`Mark Out: ${formatTimePrecise(timelineMarkOut)}`);
+      },
+      split: () => { saveTimelineState('Split Clip'); splitSlotAtPlayhead(); },
+      splitAll: splitAllTracksAtPlayhead,
+      duplicate: () => selectedTimelineItems.length > 1 ? (copySelectedTimelineItems(), pasteTimelineItems()) : duplicateCurrentSlot(),
+      rippleDelete: () => { saveTimelineState('Ripple Delete'); deleteSelectedTimelineItem(true); },
+      speedDuration: togglePlaybackSpeed,
+      marker: toggleTimelineMarker,
+      snap: () => document.getElementById('btnTimelineSnap')?.click(),
+      fitTimeline: () => document.getElementById('btnZoomFit')?.click(),
+      trimLeft: rippleTrimLeft,
+      trimRight: rippleTrimRight,
+      compound: createCompoundClip,
+      ungroup: ungroupCompoundClip,
+      restart: () => document.getElementById('btnTimelineRestart')?.click(),
+      panelNext: () => {
+        const tabs = Array.from(document.querySelectorAll('.sidebar-tab-pill'));
+        if (tabs.length) tabs[(tabs.findIndex(tab => tab.classList.contains('active')) + 1) % tabs.length].click();
+      },
+      panelPrev: () => {
+        const tabs = Array.from(document.querySelectorAll('.sidebar-tab-pill'));
+        if (tabs.length) tabs[(tabs.findIndex(tab => tab.classList.contains('active')) - 1 + tabs.length) % tabs.length].click();
+      },
+      fullscreen: () => {
+        const panel = window.Talk11KeyboardShortcuts?.getHoveredPanel();
+        const target = panel || document.getElementById('canvasWrapper') || canvas;
+        if (document.fullscreenElement) {
+          document.exitFullscreen?.().catch(() => showToast('Could not exit fullscreen mode.'));
+        } else if (target?.requestFullscreen) {
+          target.requestFullscreen().catch(() => showToast('Could not enter fullscreen mode.'));
+        } else {
+          showToast('Fullscreen is unavailable for this panel.');
+        }
+      },
+      maximizePanel: () => {
+        const panel = window.Talk11KeyboardShortcuts?.getHoveredPanel();
+        if (panel) panel.classList.toggle('keyboard-panel-maximized');
+        else showToast('Point at a panel before maximizing it.');
+      },
+      uiZoomIn: () => document.getElementById('btnZoomIn')?.click(),
+      uiZoomOut: () => document.getElementById('btnZoomOut')?.click(),
+      textBold: () => runTextCommand('textBold'),
+      textItalic: () => runTextCommand('textItalic'),
+      textLarger: () => runTextCommand('textLarger'),
+      textSmaller: () => runTextCommand('textSmaller'),
+      nudgeLeft: () => nudgeSelectedItems(-1),
+      nudgeRight: () => nudgeSelectedItems(1),
+      nudgeManyLeft: () => nudgeSelectedItems(-5),
+      nudgeManyRight: () => nudgeSelectedItems(5),
+      trackUp: () => showToast('This project has no additional video tracks to move to.'),
+      trackDown: () => showToast('This project has no additional video tracks to move to.'),
+      help: () => window.Talk11KeyboardShortcuts?.open(),
+      export: () => {
+        const button = document.getElementById('btnQuickStudio60s') || document.getElementById('btnExportVideo');
+        button?.click();
+      }
+    });
+
+    // MASTER GLOBAL SHORTCUT DISPATCHER
     window.addEventListener('keydown', (e) => {
+      if (window.Talk11KeyboardShortcuts) {
+        return;
+      }
       const activeEl = document.activeElement;
       const tag = (activeEl && activeEl.tagName) ? activeEl.tagName.toUpperCase() : '';
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (activeEl && activeEl.isContentEditable)) {
         if (e.key === 'Escape') {
           activeEl.blur();
         }
+        return;
+      }
+
+      // Ngăn chặn sự kiện repeat liên tục làm loạn các phím toggle đơn lẻ
+      if (e.repeat && ['Space', 'KeyC', 'KeyQ', 'KeyW', 'KeyM', 'KeyS', 'KeyR', 'KeyT', 'Delete', 'Backspace'].includes(e.code)) {
+        e.preventDefault();
         return;
       }
 
@@ -1784,6 +2435,55 @@
         return;
       }
 
+      // 14b. S: Bật / Tắt Hút nam châm (Magnetic Snapping)
+      if (!e.ctrlKey && !e.altKey && !e.shiftKey && (e.key === 's' || e.key === 'S')) {
+        e.preventDefault();
+        const btnSnap = document.getElementById('btnTimelineSnap');
+        if (btnSnap) {
+          btnSnap.click();
+        } else {
+          isTimelineSnapping = !isTimelineSnapping;
+          showToast(isTimelineSnapping ? '🧲 [S] Hút nam châm (Snap): ĐÃ BẬT' : '⚪ [S] Hút nam châm (Snap): ĐÃ TẮT');
+        }
+        return;
+      }
+
+      // 14c. Ctrl + = / Ctrl + +: Phóng to Timeline
+      if ((e.ctrlKey || e.metaKey) && (e.key === '=' || e.key === '+')) {
+        e.preventDefault();
+        const btnPlus = document.getElementById('btnZoomIn');
+        if (btnPlus) btnPlus.click();
+        return;
+      }
+
+      // 14d. Ctrl + -: Thu nhỏ Timeline
+      if ((e.ctrlKey || e.metaKey) && (e.key === '-' || e.key === '_')) {
+        e.preventDefault();
+        const btnMinus = document.getElementById('btnZoomOut');
+        if (btnMinus) btnMinus.click();
+        return;
+      }
+
+      // 14e. Shift + Z: Thu phóng vừa khít màn hình (Fit Timeline)
+      if (e.shiftKey && !e.ctrlKey && !e.altKey && (e.key === 'z' || e.key === 'Z')) {
+        e.preventDefault();
+        const btnFit = document.getElementById('btnZoomFit');
+        if (btnFit) {
+          btnFit.click();
+        } else if (typeof zoomTimelineFit === 'function') {
+          zoomTimelineFit();
+        }
+        return;
+      }
+
+      // 14f. Ctrl + S: Lưu dự án JSON
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && (e.key === 's' || e.key === 'S')) {
+        e.preventDefault();
+        const btnSave = document.getElementById('btnSaveProjectJSON');
+        if (btnSave) btnSave.click();
+        return;
+      }
+
       // 15. Delete hoặc Backspace: Xóa clip / phụ đề đang chọn
       if (e.key === 'Delete' || e.key === 'Backspace') {
         e.preventDefault();
@@ -1801,6 +2501,16 @@
         if (playbackTimeDisplay) {
           playbackTimeDisplay.textContent = `${formatTimePrecise(previewCurrentSec)} / ${formatTimePrecise(totalDurationSec)}`;
         }
+        if (studentVideoElem && (studentVideoDuration > 0 || rawStudentVideoDuration > 0)) {
+          try {
+            const vidTarget = getStudentVideoPlaybackTime(previewCurrentSec);
+            if (studentVideoElem.fastSeek) {
+              try { studentVideoElem.fastSeek(vidTarget); } catch(eFast) { studentVideoElem.currentTime = vidTarget; }
+            } else {
+              studentVideoElem.currentTime = vidTarget;
+            }
+          } catch(e) {}
+        }
         try { render(previewCurrentSec); } catch(err) {}
         return;
       }
@@ -1813,6 +2523,16 @@
         updatePlayheadPosition(previewCurrentSec);
         if (playbackTimeDisplay) {
           playbackTimeDisplay.textContent = `${formatTimePrecise(previewCurrentSec)} / ${formatTimePrecise(totalDurationSec)}`;
+        }
+        if (studentVideoElem && (studentVideoDuration > 0 || rawStudentVideoDuration > 0)) {
+          try {
+            const vidTarget = getStudentVideoPlaybackTime(previewCurrentSec);
+            if (studentVideoElem.fastSeek) {
+              try { studentVideoElem.fastSeek(vidTarget); } catch(eFast) { studentVideoElem.currentTime = vidTarget; }
+            } else {
+              studentVideoElem.currentTime = vidTarget;
+            }
+          } catch(e) {}
         }
         try { render(previewCurrentSec); } catch(err) {}
         return;
@@ -1871,5 +2591,4 @@
         return;
       }
     });
-
 

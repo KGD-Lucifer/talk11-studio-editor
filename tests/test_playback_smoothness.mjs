@@ -101,9 +101,146 @@ async function test() {
     returnByValue: true
   });
 
-  console.log('Playback Smoothness Results:', playbackEval.result?.result?.value);
+  const playbackResult = playbackEval.result?.result?.value;
+  if (!playbackResult) {
+    throw new Error(playbackEval.result?.exceptionDetails?.exception?.description || 'Playback test returned no result');
+  }
+  if (playbackResult.seekCountDuringPlay !== 0) {
+    throw new Error(`Playback unexpectedly sought ${playbackResult.seekCountDuringPlay} times`);
+  }
+  console.log('Playback Smoothness Results:', playbackResult);
+
+  const interactionEval = await send('Runtime.evaluate', {
+    expression: `(async () => {
+      const previousPlaying = isTimelinePlaying;
+      const previousActiveElement = document.activeElement;
+      const slider = document.createElement('input');
+      slider.type = 'range';
+      document.body.appendChild(slider);
+      slider.focus();
+      isTimelinePlaying = false;
+
+      const originalRenderNow = renderNow;
+      let renderCount = 0;
+      renderNow = function(timeSec) {
+        renderCount++;
+        return originalRenderNow(timeSec);
+      };
+
+      try {
+        render(previewCurrentSec);
+        render(previewCurrentSec);
+        const immediateRenderCount = renderCount;
+        await new Promise(resolve => setTimeout(resolve, 100));
+        return {
+          immediateRenderCount,
+          renderCount,
+          requestConsumed: !previewRenderRequested
+        };
+      } finally {
+        renderNow = originalRenderNow;
+        slider.remove();
+        if (previousActiveElement && typeof previousActiveElement.focus === 'function') {
+          previousActiveElement.focus();
+        }
+        isTimelinePlaying = previousPlaying;
+      }
+    })()`,
+    awaitPromise: true,
+    returnByValue: true
+  });
+  const interactionResult = interactionEval.result?.result?.value;
+  if (!interactionResult || interactionResult.immediateRenderCount !== 0 ||
+      interactionResult.renderCount !== 1 || !interactionResult.requestConsumed) {
+    throw new Error(
+      interactionEval.result?.exceptionDetails?.exception?.description ||
+      `Preview renders were not coalesced: ${JSON.stringify(interactionResult)}`
+    );
+  }
+  console.log('Paused interaction render coalescing:', interactionResult);
+
+  const previewChromaEval = await send('Runtime.evaluate', {
+    expression: `(async () => {
+      const source = document.createElement('canvas');
+      source.width = 720;
+      source.height = 1280;
+      const sourceCtx = source.getContext('2d');
+      sourceCtx.fillStyle = '#00FF00';
+      sourceCtx.fillRect(0, 0, source.width, source.height);
+
+      const video = document.createElement('video');
+      video.muted = true;
+      video.srcObject = source.captureStream(30);
+      document.body.appendChild(video);
+      await video.play();
+
+      const old = {
+        video: studentVideoElem,
+        playing: isTimelinePlaying,
+        enabled: studentChromaEnabled,
+        mode: studentChromaMode,
+        preMatted: studentVideoIsPreMatted,
+        forceReprocess: forceChromaReprocess
+      };
+      try {
+        isTimelinePlaying = false;
+        studentVideoElem = video;
+        studentChromaEnabled = true;
+        studentChromaMode = 'ai_auto';
+        studentVideoIsPreMatted = false;
+        forceChromaReprocess = true;
+        const aiProcessed = processStudentChromaKey();
+        const aiPreview = {
+          width: aiProcessed ? aiProcessed.width : 0,
+          height: aiProcessed ? aiProcessed.height : 0
+        };
+        isTimelinePlaying = true;
+        forceChromaReprocess = true;
+        const aiPlaybackProcessed = processStudentChromaKey();
+        const aiPlaybackPreview = {
+          width: aiPlaybackProcessed ? aiPlaybackProcessed.width : 0,
+          height: aiPlaybackProcessed ? aiPlaybackProcessed.height : 0
+        };
+        studentChromaMode = 'green';
+        forceChromaReprocess = true;
+        const chromaProcessed = processStudentChromaKey();
+        return {
+          aiPreview,
+          aiPlaybackPreview,
+          chromaPreview: { width: chromaProcessed ? chromaProcessed.width : 0, height: chromaProcessed ? chromaProcessed.height : 0 }
+        };
+      } finally {
+        video.pause();
+        video.srcObject.getTracks().forEach(track => track.stop());
+        video.remove();
+        studentVideoElem = old.video;
+        isTimelinePlaying = old.playing;
+        studentChromaEnabled = old.enabled;
+        studentChromaMode = old.mode;
+        studentVideoIsPreMatted = old.preMatted;
+        forceChromaReprocess = old.forceReprocess;
+      }
+    })()`,
+    awaitPromise: true,
+    returnByValue: true
+  });
+  const previewChromaResult = previewChromaEval.result?.result?.value;
+  if (!previewChromaResult ||
+      previewChromaResult.aiPreview.width !== 540 || previewChromaResult.aiPreview.height !== 960 ||
+      previewChromaResult.aiPlaybackPreview.width !== 360 || previewChromaResult.aiPlaybackPreview.height !== 640 ||
+      previewChromaResult.chromaPreview.width !== 360 || previewChromaResult.chromaPreview.height !== 640) {
+    throw new Error(
+      previewChromaEval.result?.exceptionDetails?.exception?.description ||
+      `Unexpected portrait preview dimensions: ${JSON.stringify(previewChromaResult)}`
+    );
+  }
+  console.log('Portrait AI preview dimensions:', previewChromaResult);
+
   ws.close();
   edgeProc.kill();
 }
 
-test().catch(console.error);
+test().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});

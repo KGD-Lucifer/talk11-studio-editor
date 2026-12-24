@@ -14,8 +14,11 @@ import time
 import asyncio
 import argparse
 import subprocess
+import re
+import tempfile
 import urllib.request
 import urllib.parse
+import unicodedata
 from pathlib import Path
 
 # Đảm bảo UTF-8 trên Windows
@@ -28,11 +31,13 @@ if sys.platform == 'win32':
 
 ROOT_DIR = Path(__file__).resolve().parent
 
-# Tìm đường dẫn FFmpeg nội bộ của dự án
+# Tìm đường dẫn FFmpeg đầy đủ tính năng (ưu tiên HaizFlow 8.1.2 hoặc HMcapcutauto 8.1.1 có libass, boxblur, sidechaincompress)
 FFMPEG_CANDIDATES = [
+    Path(r"C:\Users\Admin\AppData\Local\Programs\HaizFlow\versions\1.0.3\_internal\bin\ffmpeg.exe"),
+    ROOT_DIR / "tools" / "HMcapcutauto" / "ffmpeg" / "ffmpeg.exe",
+    ROOT_DIR / "tools" / "HMcapcutauto" / "ffmpeg.exe",
     ROOT_DIR / "remotion-prompt-to-video" / "node_modules" / "@remotion" / "compositor-win32-x64-msvc" / "ffmpeg.exe",
-    Path(r"C:\Users\Admin\Downloads\first-website\talk11-brand-video\node_modules\@remotion\compositor-win32-x64-msvc\ffmpeg.exe"),
-    Path(r"C:\Users\Admin\Downloads\first-website\remotion\packages\compositor-win32-x64-msvc\ffmpeg.exe")
+    Path(r"C:\Users\Admin\Downloads\first-website\talk11-brand-video\node_modules\@remotion\compositor-win32-x64-msvc\ffmpeg.exe")
 ]
 FFMPEG_BIN = None
 for candidate in FFMPEG_CANDIDATES:
@@ -40,19 +45,45 @@ for candidate in FFMPEG_CANDIDATES:
         FFMPEG_BIN = str(candidate)
         break
 
-# Các giọng đọc AI tiếng Việt chuẩn nhất
+def get_ffmpeg_bin():
+    return FFMPEG_BIN if (FFMPEG_BIN and os.path.exists(FFMPEG_BIN)) else "ffmpeg"
+
+# Các giọng đọc AI chuẩn phát thanh viên (Tiếng Việt & Tiếng Anh chuẩn Quốc Tế)
 VOICES = {
     "nam_minh": {
         "id": "vi-VN-NamMinhNeural",
-        "name": "BTV Nam Minh (Thời Sự Nam - Trầm Ấm)",
+        "name": "BTV Nam Minh (Thời Sự VTV - Trầm Ấm)",
         "gender": "male",
-        "style": "Tin tức thời sự trang trọng"
+        "style": "Tin tức thời sự trang trọng",
+        "lang": "vi"
     },
     "hoai_my": {
         "id": "vi-VN-HoaiMyNeural",
         "name": "BTV Hoài My (Thời Sự Nữ - Dịu Dàng Cuốn Hút)",
         "gender": "female",
-        "style": "Thuyết minh phóng sự hấp dẫn"
+        "style": "Thuyết minh phóng sự hấp dẫn",
+        "lang": "vi"
+    },
+    "en_jenny": {
+        "id": "en-US-JennyNeural",
+        "name": "BTV Jenny (English US - Phát thanh viên chuẩn Mỹ)",
+        "gender": "female",
+        "style": "Bản tin truyền hình Mỹ phát âm chuẩn",
+        "lang": "en"
+    },
+    "en_guy": {
+        "id": "en-US-GuyNeural",
+        "name": "BTV Guy (English US - Nam Thời Sự Chuyên Nghiệp)",
+        "gender": "male",
+        "style": "Bản tin thời sự Mỹ trang trọng",
+        "lang": "en"
+    },
+    "en_sonia": {
+        "id": "en-GB-SoniaNeural",
+        "name": "BTV Sonia (English UK - Giọng Hoàng Gia BBC)",
+        "gender": "female",
+        "style": "Bản tin quốc tế BBC News chuẩn Anh - Anh",
+        "lang": "en"
     }
 }
 
@@ -75,9 +106,142 @@ def extract_audio_wav(video_path: str, output_wav: str) -> bool:
     try:
         subprocess.run(cmd, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         return os.path.exists(output_wav) and os.path.getsize(output_wav) > 1024
-    except Exception as e:
-        print(f"[ERROR] Trích xuất âm thanh thất bại: {e}", file=sys.stderr)
+    except subprocess.CalledProcessError as e:
+        detail = e.stderr.decode("utf-8", errors="replace").strip() if e.stderr else str(e)
+        print(f"[ERROR] Trích xuất âm thanh thất bại: {detail}", file=sys.stderr)
         return False
+    except OSError as e:
+        print(f"[ERROR] Không chạy được FFmpeg để trích xuất âm thanh: {e}", file=sys.stderr)
+        return False
+
+
+def clean_audio_wav(input_wav: str, output_wav: str, preset: str = "light") -> dict:
+    """Clean speech audio without modifying the original video."""
+    preset_filters = {
+        "off": "",
+        "light": (
+            "highpass=f=70,lowpass=f=11000,"
+            "afftdn=nf=-22,"
+            "adeclick=t=1.5,"
+            "dialoguenhance=original=0.55:enhance=1.25:voice=8,"
+            "speechnorm=peak=0.95:expansion=2:compression=2,"
+            "loudnorm=I=-16:TP=-1.5:LRA=9"
+        ),
+        "strong": (
+            "highpass=f=80,lowpass=f=10000,"
+            "afftdn=nf=-20,"
+            "anlmdn=s=4:p=0.002:r=0.002,"
+            "adeclick=t=1.2,"
+            "adeclip,"
+            "dialoguenhance=original=0.35:enhance=1.8:voice=12,"
+            "speechnorm=peak=0.94:expansion=3:compression=3,"
+            "alimiter=limit=0.92,"
+            "loudnorm=I=-16:TP=-1.5:LRA=7"
+        ),
+    }
+    if preset not in preset_filters:
+        raise ValueError("Preset làm sạch âm thanh không hợp lệ")
+
+    if preset == "off":
+        if os.path.abspath(input_wav) != os.path.abspath(output_wav):
+            import shutil
+            shutil.copy2(input_wav, output_wav)
+        return {
+            "preset": preset,
+            "success": True,
+            "input_wav": input_wav,
+            "output_wav": output_wav,
+        }
+
+    if preset == "strong":
+        with tempfile.TemporaryDirectory(prefix="talk11_demucs_") as separation_dir:
+            demucs_cmd = [
+                sys.executable, "-m", "demucs.separate",
+                "-n", "htdemucs",
+                "--two-stems", "vocals",
+                "-o", separation_dir,
+                str(input_wav),
+            ]
+            try:
+                subprocess.run(
+                    demucs_cmd,
+                    check=True,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                )
+                stem_candidates = list(Path(separation_dir).glob("**/vocals.wav"))
+                if stem_candidates:
+                    vocals_wav = stem_candidates[0]
+                    polish_cmd = [
+                        get_ffmpeg_bin(), "-y", "-v", "error",
+                        "-i", str(vocals_wav),
+                        "-af",
+                        (
+                            "highpass=f=80,lowpass=f=10000,"
+                            "afftdn=nf=-20,"
+                            "dialoguenhance=original=0.35:enhance=1.8:voice=12,"
+                            "speechnorm=peak=0.94:expansion=2:compression=2,"
+                            "loudnorm=I=-16:TP=-1.5:LRA=7"
+                        ),
+                        "-ar", "16000", "-ac", "1",
+                        "-c:a", "pcm_s16le",
+                        str(output_wav),
+                    ]
+                    subprocess.run(polish_cmd, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                    success = os.path.isfile(output_wav) and os.path.getsize(output_wav) > 1024
+                    if success:
+                        return {
+                            "preset": preset,
+                            "success": True,
+                            "method": "demucs-htdemucs+ffmpeg",
+                            "input_wav": input_wav,
+                            "output_wav": output_wav,
+                            "filter": preset_filters[preset],
+                        }
+            except (subprocess.CalledProcessError, OSError) as e:
+                detail = getattr(e, "stderr", b"")
+                if isinstance(detail, bytes):
+                    detail = detail.decode("utf-8", errors="replace").strip()
+                print(
+                    f"[WARN] Không tách giọng bằng Demucs: {detail or str(e)}",
+                    file=sys.stderr,
+                )
+
+    cmd = [
+        get_ffmpeg_bin(), "-y", "-v", "error",
+        "-i", str(input_wav),
+        "-af", preset_filters[preset],
+        "-ar", "16000", "-ac", "1",
+        "-c:a", "pcm_s16le",
+        str(output_wav),
+    ]
+    try:
+        subprocess.run(cmd, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        success = os.path.isfile(output_wav) and os.path.getsize(output_wav) > 1024
+        return {
+            "preset": preset,
+            "success": success,
+            "input_wav": input_wav,
+            "output_wav": output_wav,
+            "filter": preset_filters[preset],
+        }
+    except subprocess.CalledProcessError as e:
+        detail = e.stderr.decode("utf-8", errors="replace").strip() if e.stderr else str(e)
+        return {
+            "preset": preset,
+            "success": False,
+            "input_wav": input_wav,
+            "output_wav": output_wav,
+            "error": detail,
+        }
+    except OSError as e:
+        return {
+            "preset": preset,
+            "success": False,
+            "input_wav": input_wav,
+            "output_wav": output_wav,
+            "error": str(e),
+        }
 
 
 def load_wav_pcm16_mono(wav_path: str):
@@ -106,32 +270,234 @@ def load_wav_pcm16_mono(wav_path: str):
         return audio
 
 
-def transcribe_english(audio_path: str, model_size: str = "base") -> list:
+_VIETNAMESE_WORDS = None
+
+
+def get_vietnamese_words():
+    global _VIETNAMESE_WORDS
+    if _VIETNAMESE_WORDS is None:
+        word_path = ROOT_DIR / "03_ASSETS" / "Vietnamese_Language_Data" / "vietnamese_words.txt"
+        if word_path.is_file():
+            _VIETNAMESE_WORDS = {
+                unicodedata.normalize("NFC", line.strip())
+                for line in word_path.read_text(encoding="utf-8").splitlines()
+                if line.strip()
+            }
+        else:
+            _VIETNAMESE_WORDS = set()
+    return _VIETNAMESE_WORDS
+
+
+def vietnamese_edit_distance(left: str, right: str) -> int:
+    if abs(len(left) - len(right)) > 1:
+        return 2
+    previous = list(range(len(right) + 1))
+    for i, left_char in enumerate(left, 1):
+        current = [i]
+        for j, right_char in enumerate(right, 1):
+            current.append(min(
+                current[-1] + 1,
+                previous[j] + 1,
+                previous[j - 1] + (left_char != right_char),
+            ))
+        previous = current
+    return previous[-1]
+
+
+def polish_vietnamese_transcript(text: str) -> str:
+    """Conservatively correct only high-confidence Vietnamese typo candidates."""
+    words = get_vietnamese_words()
+    if not words:
+        return text
+
+    try:
+        from wordfreq import zipf_frequency
+    except ImportError:
+        return text
+
+    def replace_token(match):
+        token = match.group(0)
+        normalized = unicodedata.normalize("NFC", token)
+        if len(normalized) < 4 or normalized.isupper():
+            return token
+        lower = normalized.lower()
+        if lower in words:
+            return token
+
+        candidates = []
+        for candidate in words:
+            if abs(len(candidate) - len(lower)) > 1:
+                continue
+            if vietnamese_edit_distance(lower, candidate) == 1:
+                score = zipf_frequency(candidate, "vi")
+                candidates.append((score, candidate))
+        if not candidates:
+            return token
+
+        candidates.sort(reverse=True)
+        candidate_score, candidate = candidates[0]
+        original_score = zipf_frequency(lower, "vi")
+        if candidate_score < max(original_score + 0.8, 3.0):
+            return token
+        if normalized[:1].isupper():
+            return candidate[:1].upper() + candidate[1:]
+        return candidate
+
+    return re.sub(r"[A-Za-zÀ-ỹ]+", replace_token, text)
+
+
+_ENGLISH_US_TO_UK = {
+    "color": "colour",
+    "center": "centre",
+    "behavior": "behaviour",
+    "catalog": "catalogue",
+    "dialog": "dialogue",
+    "favorite": "favourite",
+    "flavor": "flavour",
+    "labor": "labour",
+    "meter": "metre",
+    "neighbor": "neighbour",
+    "practice": "practise",
+    "license": "licence",
+    "program": "programme",
+    "honor": "honour",
+    "organize": "organise",
+    "theater": "theatre",
+    "traveling": "travelling",
+    "canceling": "cancelling",
+}
+_ENGLISH_UK_TO_US = {value: key for key, value in _ENGLISH_US_TO_UK.items()}
+
+
+def polish_english_transcript(text: str, accent: str = "auto") -> str:
+    """Apply conservative regional spelling and near-phoneme corrections."""
+    try:
+        import cmudict
+        from wordfreq import zipf_frequency
+    except ImportError:
+        return text
+
+    pronunciations = cmudict.dict()
+    spelling_map = _ENGLISH_US_TO_UK if accent == "en-GB" else (
+        _ENGLISH_UK_TO_US if accent == "en-US" else {}
+    )
+
+    def replace_token(match):
+        token = match.group(0)
+        lower = token.lower()
+        if lower in spelling_map:
+            replacement = spelling_map[lower]
+            if token[:1].isupper():
+                replacement = replacement[:1].upper() + replacement[1:]
+            return replacement
+
+        if lower not in pronunciations or len(lower) < 4:
+            return token
+        source_phones = pronunciations[lower][0]
+        candidates = []
+        for candidate, phone_choices in pronunciations.items():
+            if candidate == lower or abs(len(candidate) - len(lower)) > 2:
+                continue
+            if not candidate.isalpha():
+                continue
+            phone = phone_choices[0]
+            distance = sum(a != b for a, b in zip(source_phones, phone))
+            distance += abs(len(source_phones) - len(phone))
+            if distance <= 1:
+                score = zipf_frequency(candidate, "en")
+                candidates.append((score, candidate))
+        if not candidates:
+            return token
+        candidates.sort(reverse=True)
+        candidate_score, candidate = candidates[0]
+        original_score = zipf_frequency(lower, "en")
+        if candidate_score < max(original_score + 0.6, 3.5):
+            return token
+        if token[:1].isupper():
+            candidate = candidate[:1].upper() + candidate[1:]
+        return candidate
+
+    return re.sub(r"[A-Za-z]+(?:'[A-Za-z]+)?", replace_token, text)
+
+
+def clean_transcript_text(text: str, language: str = "auto", accent: str = "auto") -> str:
+    """Normalize transcript spacing and preserve recognized Vietnamese wording."""
+    text = re.sub(r"\s+", " ", (text or "")).strip()
+    text = re.sub(r"\s+([,.;:!?])", r"\1", text)
+    if text and text[0].isalpha():
+        text = text[0].upper() + text[1:]
+    text = unicodedata.normalize("NFC", text)
+    if language in ("vi", "auto") and not accent.startswith("en"):
+        text = polish_vietnamese_transcript(text)
+    if language == "en" or accent in ("en-US", "en-GB"):
+        text = polish_english_transcript(text, accent)
+    return text
+
+
+def transcribe_audio(audio_path: str, model_size: str = "base", language: str = "auto", accent: str = "auto") -> tuple:
     """
-    Nhận diện lời nói tiếng Anh từ file âm thanh bằng faster-whisper.
-    Trả về danh sách câu có mốc thời gian start, end chuẩn xác.
+    Nhận diện lời nói bằng faster-whisper, tự phát hiện ngôn ngữ nếu chọn auto.
+    Trả về danh sách câu có mốc thời gian và timestamp từng từ.
     """
     from faster_whisper import WhisperModel
     
-    print(f"[AI] Đang nạp mô hình Faster-Whisper ({model_size}) cho Tiếng Anh...", file=sys.stderr)
-    model = WhisperModel(model_size, device="cpu", compute_type="int8")
+    dialect_label = {
+        "auto": "tự động",
+        "en-US": "Anh-Mỹ",
+        "en-GB": "Anh-Anh",
+        "vi": "tiếng Việt",
+    }.get(accent, accent)
+    language_label = "tự động" if language == "auto" else language
+    print(f"[AI] Đang nạp mô hình nhận diện ({model_size}), ngôn ngữ {language_label}, giọng {dialect_label}...", file=sys.stderr)
+    model_name = model_size
+    if language == "vi":
+        pho_sizes = {
+            "tiny": "tiny",
+            "base": "small",
+            "small": "small",
+        }
+        model_name = f"mad1999/pho-whisper-{pho_sizes.get(model_size, 'small')}-ct2"
+        print(f"[AI] Sử dụng PhoWhisper cho tiếng Việt: {model_name}", file=sys.stderr)
+    model = WhisperModel(model_name, device="cpu", compute_type="int8")
     
     # Load audio sang numpy array chuẩn 16kHz mono để tránh lỗi phiên bản PyAV
     audio_data = load_wav_pcm16_mono(audio_path)
     
-    print(f"[AI] Đang nhận diện lời nói tiếng Anh (độ dài: {len(audio_data)/16000:.1f}s)...", file=sys.stderr)
-    segments, info = model.transcribe(
-        audio_data,
-        language="en",
-        beam_size=5,
-        word_timestamps=True,
-        vad_filter=True,
-        vad_parameters=dict(min_silence_duration_ms=500)
-    )
+    print(f"[AI] Đang nhận diện lời nói (độ dài: {len(audio_data)/16000:.1f}s)...", file=sys.stderr)
+    transcribe_options = {
+        "beam_size": 5,
+        "best_of": 5,
+        "word_timestamps": True,
+        "vad_filter": True,
+        "vad_parameters": dict(min_silence_duration_ms=500)
+    }
+    if language != "auto":
+        transcribe_options["language"] = language
+    if language == "en" or accent in ("en-US", "en-GB"):
+        transcribe_options["initial_prompt"] = (
+            "English speech in an American accent" if accent == "en-US"
+            else "English speech in a British accent" if accent == "en-GB"
+            else "English speech with possible child pronunciation, American or British accent"
+        )
+    segments, info = model.transcribe(audio_data, **transcribe_options)
+
+    if language == "auto" and getattr(info, "language", None) == "vi":
+        pho_size = {"tiny": "tiny", "base": "small", "small": "small"}.get(model_size, "small")
+        pho_model_name = f"mad1999/pho-whisper-{pho_size}-ct2"
+        print(f"[AI] Đã phát hiện tiếng Việt, chuyển sang PhoWhisper: {pho_model_name}", file=sys.stderr)
+        model = WhisperModel(pho_model_name, device="cpu", compute_type="int8")
+        pho_options = dict(transcribe_options)
+        pho_options["language"] = "vi"
+        segments, pho_info = model.transcribe(audio_data, **pho_options)
+        info = pho_info
     
     result = []
     for seg in segments:
-        text = seg.text.strip()
+        text = clean_transcript_text(
+            seg.text,
+            language=("en" if accent in ("en-US", "en-GB") else language),
+            accent=accent,
+        )
         if not text:
             continue
         
@@ -145,33 +511,76 @@ def transcribe_english(audio_path: str, model_size: str = "base") -> list:
                     "probability": round(w.probability, 2)
                 })
         
+        confidence_values = [word["probability"] for word in words_data]
+        confidence = (
+            round(sum(confidence_values) / len(confidence_values), 3)
+            if confidence_values else 0.0
+        )
         result.append({
             "id": len(result) + 1,
             "start": round(seg.start, 2),
             "end": round(seg.end, 2),
             "duration": round(seg.end - seg.start, 2),
-            "text_en": text,
+            "confidence": confidence,
+            "text": text,
             "words": words_data
         })
     
-    print(f"[AI] Đã nhận diện thành công {len(result)} đoạn thoại tiếng Anh!", file=sys.stderr)
+    try:
+        setattr(info, "asr_engine", "PhoWhisper" if getattr(info, "language", None) == "vi" else "Whisper")
+    except Exception:
+        pass
+    print(f"[AI] Đã nhận diện thành công {len(result)} đoạn thoại!", file=sys.stderr)
+    return result, info
+
+
+def transcribe_english(audio_path: str, model_size: str = "base") -> list:
+    """Nhận diện tiếng Anh, giữ định dạng cũ cho luồng dịch/lồng tiếng."""
+    result, _ = transcribe_audio(audio_path, model_size=model_size, language="en")
+    for segment in result:
+        segment["text_en"] = segment.pop("text")
     return result
 
 
-def translate_en_to_vi_text(text: str) -> str:
-    """Dịch câu tiếng Anh sang tiếng Việt mượt mà qua Google Translate API"""
+def translate_text(text: str, source_lang: str = "en", target_lang: str = "vi") -> str:
+    """Dịch văn bản giữa các ngôn ngữ qua Google Translate API."""
     if not text or not text.strip():
         return ""
+    sl = (source_lang or "auto").strip()
+    tl = (target_lang or "vi").strip()
     try:
-        url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=vi&dt=t&q=" + urllib.parse.quote(text.strip())
+        url = (
+            "https://translate.googleapis.com/translate_a/single"
+            f"?client=gtx&sl={urllib.parse.quote(sl)}&tl={urllib.parse.quote(tl)}&dt=t&q="
+            + urllib.parse.quote(text.strip())
+        )
         req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"})
         with urllib.request.urlopen(req, timeout=10) as res:
             data = json.loads(res.read().decode("utf-8"))
             translated = "".join([item[0] for item in data[0] if item and item[0]])
-            return translated.strip()
+            return clean_transcript_text(translated)
     except Exception as e:
         print(f"[WARN] Dịch câu '{text}' thất bại: {e}", file=sys.stderr)
         return text  # Giữ nguyên nếu dịch lỗi
+
+
+def translate_en_to_vi_text(text: str) -> str:
+    """Dịch câu tiếng Anh sang tiếng Việt mượt mà qua Google Translate API"""
+    return translate_text(text, source_lang="en", target_lang="vi")
+
+
+def translate_subtitle_list(segments: list, source_lang: str = "auto", target_lang: str = "vi") -> list:
+    """Dịch danh sách phụ đề hiện có sang ngôn ngữ đích, giữ nguyên mốc thời gian."""
+    translated_segments = []
+    for seg in segments or []:
+        text = (seg.get("text") or seg.get("text_en") or "").strip()
+        translated = translate_text(text, source_lang=source_lang, target_lang=target_lang) if text else ""
+        translated_segments.append({
+            **seg,
+            "source_text": text,
+            "text": translated or text
+        })
+    return translated_segments
 
 
 def translate_segments(segments: list) -> list:
@@ -260,20 +669,178 @@ def export_srt_file(segments: list, srt_path: str, mode: str = "vi") -> str:
     return srt_path
 
 
+def apply_audio_ducking(voice_path: str, bgm_path: str, output_path: str, ducking_db: float = -14.0, loop_bgm: bool = True) -> bool:
+    """
+    Công nghệ Audio Ducking từ HaizFlow:
+    Tự động giảm âm lượng nhạc nền khi có tiếng nói / giọng đọc lồng tiếng,
+    và khôi phục âm lượng mượt mà khi người nói dừng (sidechain compression).
+    """
+    cmd_bin = get_ffmpeg_bin()
+    reduction = abs(ducking_db)
+    ratio = max(2.0, min(12.0, reduction / 2.5))
+    threshold = max(0.01, min(0.2, 1.0 / (reduction * 0.8)))
+    
+    filter_complex = (
+        f"[1:a][0:a]sidechaincompress=threshold={threshold:.3f}:ratio={ratio:.1f}:attack=120:release=750:makeup=1[ducked_bgm];"
+        f"[0:a][ducked_bgm]amix=inputs=2:duration=first:dropout_transition=2[aout]"
+    )
+    
+    cmd = [cmd_bin, "-y"]
+    cmd.extend(["-i", str(voice_path)])
+    if loop_bgm:
+        cmd.extend(["-stream_loop", "-1"])
+    cmd.extend(["-i", str(bgm_path)])
+    cmd.extend([
+        "-filter_complex", filter_complex,
+        "-map", "[aout]",
+        "-c:a", "libmp3lame", "-b:a", "192k",
+        str(output_path)
+    ])
+    try:
+        subprocess.run(cmd, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        return os.path.exists(output_path) and os.path.getsize(output_path) > 1024
+    except Exception as e:
+        print(f"[ERROR] Audio ducking thất bại: {e}", file=sys.stderr)
+        return False
+
+
+def apply_blur_background_9_16(input_video: str, output_video: str, blur_sigma: int = 25, target_width: int = 1080, target_height: int = 1920) -> bool:
+    """
+    Công nghệ OutputFrameSettings blur_background_9_16 từ HaizFlow:
+    Giữ trọn video gốc (16:9 hoặc tỷ lệ bất kỳ) ở giữa khung 1080x1920,
+    lấp khoảng trống trên/dưới bằng nền video phóng to được làm mờ (boxblur).
+    """
+    cmd_bin = get_ffmpeg_bin()
+    filter_complex = (
+        f"[0:v]scale={target_width}:{target_height}:force_original_aspect_ratio=increase,"
+        f"crop={target_width}:{target_height},boxblur={blur_sigma}:5[bg];"
+        f"[0:v]scale={target_width}:-2[fg];"
+        f"[bg][fg]overlay=(W-w)/2:(H-h)/2[vout]"
+    )
+    cmd = [
+        cmd_bin, "-y",
+        "-i", str(input_video),
+        "-filter_complex", filter_complex,
+        "-map", "[vout]", "-map", "0:a?",
+        "-c:v", "libx264", "-preset", "fast", "-crf", "22",
+        "-c:a", "aac", "-b:a", "192k",
+        str(output_video)
+    ]
+    try:
+        subprocess.run(cmd, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        return os.path.exists(output_video) and os.path.getsize(output_video) > 1024
+    except Exception as e:
+        print(f"[ERROR] Tạo nền mờ 9:16 thất bại: {e}", file=sys.stderr)
+        return False
+
+
+def apply_tiktok_9_16_crop(input_video: str, output_video: str, target_width: int = 1080, target_height: int = 1920) -> bool:
+    """
+    Công nghệ OutputFrameSettings tiktok_9_16_crop từ HaizFlow:
+    Phóng to video gốc phủ kín khung 1080x1920 và crop phần thừa.
+    """
+    cmd_bin = get_ffmpeg_bin()
+    filter_str = f"scale={target_width}:{target_height}:force_original_aspect_ratio=increase,crop={target_width}:{target_height}"
+    cmd = [
+        cmd_bin, "-y",
+        "-i", str(input_video),
+        "-vf", filter_str,
+        "-c:v", "libx264", "-preset", "fast", "-crf", "22",
+        "-c:a", "aac", "-b:a", "192k",
+        str(output_video)
+    ]
+    try:
+        subprocess.run(cmd, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        return os.path.exists(output_video) and os.path.getsize(output_video) > 1024
+    except Exception as e:
+        print(f"[ERROR] Crop 9:16 thất bại: {e}", file=sys.stderr)
+        return False
+
+
 def main():
-    parser = argparse.ArgumentParser(description="TALK11 AI Subtitle, Translation & Dubbing Engine for Facebook")
-    parser.add_argument("--action", required=True, choices=["transcribe_translate", "dub_text", "process_video", "list_voices"])
+    parser = argparse.ArgumentParser(description="TALK11 AI Subtitle, Translation & Dubbing Engine for Facebook (HaizFlow Edition)")
+    parser.add_argument("--action", required=True, choices=[
+        "transcribe", "transcribe_translate", "translate_subtitles", "dub_text", "process_video", "list_voices",
+        "audio_ducking", "blur_background_916", "crop_916"
+    ])
     parser.add_argument("-i", "--input", help="File video hoặc audio đầu vào")
-    parser.add_argument("-o", "--output", help="File kết quả đầu ra (JSON, MP3, hoặc SRT)")
-    parser.add_argument("--voice", default="nam_minh", choices=["nam_minh", "hoai_my"], help="Chọn giọng đọc AI")
+    parser.add_argument("-o", "--output", help="File kết quả đầu ra (JSON, MP3, MP4 hoặc SRT)")
+    parser.add_argument("--voice", default="nam_minh", choices=list(VOICES.keys()), help="Chọn giọng đọc AI")
     parser.add_argument("--model", default="base", choices=["tiny", "base", "small"], help="Kích thước mô hình Whisper")
+    parser.add_argument("--language", default="auto", choices=["auto", "vi", "en", "en-US", "en-GB"], help="Ngôn ngữ nhận diện")
+    parser.add_argument("--accent", default="auto", choices=["auto", "en-US", "en-GB"], help="Giọng Anh-Mỹ hoặc Anh-Anh")
+    parser.add_argument("--audio-cleaning", default="light", choices=["off", "light", "strong"], help="Chế độ làm sạch âm thanh")
     parser.add_argument("--text", help="Văn bản cần lồng tiếng (cho action dub_text)")
     parser.add_argument("--rate", default="+0%", help="Tốc độ đọc (ví dụ: +10%%, +20%%)")
+    parser.add_argument("--bgm", help="File nhạc nền BGM (cho action audio_ducking)")
+    parser.add_argument("--ducking-db", type=float, default=-14.0, help="Mức giảm dB nhạc nền khi có lời nói")
+    parser.add_argument("--blur-sigma", type=int, default=25, help="Độ mờ background 9:16")
     
     args = parser.parse_args()
     
     if args.action == "list_voices":
         print(json.dumps(VOICES, ensure_ascii=False, indent=2))
+        return
+
+    if args.action == "translate_subtitles":
+        if not args.input or not os.path.exists(args.input):
+            print(json.dumps({"error": f"Không tìm thấy file phụ đề đầu vào: {args.input}"}), file=sys.stderr)
+            sys.exit(1)
+        with open(args.input, "r", encoding="utf-8") as f:
+            payload = json.load(f)
+        raw_segments = payload.get("segments", []) if isinstance(payload, dict) else payload
+        source_lang = payload.get("sourceLang", "auto") if isinstance(payload, dict) else args.language
+        target_lang = payload.get("targetLang", "vi") if isinstance(payload, dict) else "vi"
+        translated = translate_subtitle_list(raw_segments, source_lang=source_lang, target_lang=target_lang)
+        print(json.dumps({
+            "success": True,
+            "source_lang": source_lang,
+            "target_lang": target_lang,
+            "segments": translated,
+            "total_segments": len(translated)
+        }, ensure_ascii=False))
+        return
+
+    if args.action == "audio_ducking":
+        if not args.input or not os.path.exists(args.input):
+            print(json.dumps({"error": f"Không tìm thấy file voice: {args.input}"}), file=sys.stderr)
+            sys.exit(1)
+        if not args.bgm or not os.path.exists(args.bgm):
+            print(json.dumps({"error": f"Không tìm thấy file BGM: {args.bgm}"}), file=sys.stderr)
+            sys.exit(1)
+        out_path = args.output or f"ducked_mix_{int(time.time())}.mp3"
+        ok = apply_audio_ducking(args.input, args.bgm, out_path, ducking_db=args.ducking_db)
+        print(json.dumps({
+            "success": ok,
+            "output_file": out_path,
+            "ducking_db": args.ducking_db
+        }, ensure_ascii=False))
+        return
+
+    if args.action == "blur_background_916":
+        if not args.input or not os.path.exists(args.input):
+            print(json.dumps({"error": f"Không tìm thấy video input: {args.input}"}), file=sys.stderr)
+            sys.exit(1)
+        out_path = args.output or f"reels_916_{int(time.time())}.mp4"
+        ok = apply_blur_background_9_16(args.input, out_path, blur_sigma=args.blur_sigma)
+        print(json.dumps({
+            "success": ok,
+            "output_file": out_path,
+            "format": "blur_background_9_16"
+        }, ensure_ascii=False))
+        return
+
+    if args.action == "crop_916":
+        if not args.input or not os.path.exists(args.input):
+            print(json.dumps({"error": f"Không tìm thấy video input: {args.input}"}), file=sys.stderr)
+            sys.exit(1)
+        out_path = args.output or f"crop_916_{int(time.time())}.mp4"
+        ok = apply_tiktok_9_16_crop(args.input, out_path)
+        print(json.dumps({
+            "success": ok,
+            "output_file": out_path,
+            "format": "tiktok_9_16_crop"
+        }, ensure_ascii=False))
         return
         
     if args.action == "dub_text":
@@ -289,22 +856,84 @@ def main():
         }, ensure_ascii=False))
         return
         
-    if args.action in ["transcribe_translate", "process_video"]:
+    if args.action in ["transcribe", "transcribe_translate", "process_video"]:
         if not args.input or not os.path.exists(args.input):
             print(json.dumps({"error": f"Không tìm thấy file đầu vào: {args.input}"}), file=sys.stderr)
             sys.exit(1)
             
-        input_ext = os.path.splitext(args.input)[1].lower()
-        temp_wav = os.path.join(ROOT_DIR, f"temp_extract_{int(time.time())}.wav")
+        with tempfile.NamedTemporaryFile(
+            prefix="temp_extract_",
+            suffix=".wav",
+            dir=ROOT_DIR,
+            delete=False
+        ) as temp_file:
+            temp_wav = temp_file.name
         
         print(f"[AI] Đang chuẩn hóa âm thanh 16kHz từ {args.input}...", file=sys.stderr)
         extracted = extract_audio_wav(args.input, temp_wav)
         if not extracted:
             print(json.dumps({"error": "Không thể trích xuất âm thanh từ file đầu vào (hoặc file không có tiếng)"}), file=sys.stderr)
+            try:
+                os.remove(temp_wav)
+            except OSError:
+                pass
             sys.exit(1)
         audio_source = temp_wav
+        audio_cleaning = None
+        if args.audio_cleaning != "off":
+            cleaned = tempfile.NamedTemporaryFile(
+                prefix="temp_cleaned_",
+                suffix=".wav",
+                dir=ROOT_DIR,
+                delete=False,
+            )
+            cleaned_wav = cleaned.name
+            cleaned.close()
+            audio_cleaning = clean_audio_wav(
+                temp_wav,
+                cleaned_wav,
+                preset=args.audio_cleaning,
+            )
+            if audio_cleaning["success"]:
+                os.replace(cleaned_wav, temp_wav)
+                print(
+                    f"[AI] Đã làm sạch âm thanh bằng preset {args.audio_cleaning}",
+                    file=sys.stderr,
+                )
+            else:
+                print(
+                    f"[WARN] Không làm sạch được âm thanh: {audio_cleaning.get('error', 'unknown')}; tiếp tục với WAV gốc",
+                    file=sys.stderr,
+                )
+                try:
+                    os.remove(cleaned_wav)
+                except OSError:
+                    pass
             
         try:
+            if args.action == "transcribe":
+                requested_language = "en" if args.language in ("en", "en-US", "en-GB") else args.language
+                requested_accent = args.accent
+                if args.language in ("en-US", "en-GB"):
+                    requested_accent = args.language
+                segments, info = transcribe_audio(
+                    audio_source,
+                    model_size=args.model,
+                    language=requested_language,
+                    accent=requested_accent
+                )
+                response = {
+                    "success": True,
+                    "input": args.input,
+                    "detected_language": getattr(info, "language", None),
+                    "language_probability": round(getattr(info, "language_probability", 0), 3),
+                    "asr_engine": getattr(info, "asr_engine", "Whisper"),
+                    "segments": segments,
+                    "total_segments": len(segments)
+                }
+                print(json.dumps(response, ensure_ascii=False, indent=2))
+                return
+
             # 1. Nhận diện lời nói tiếng Anh
             segments = transcribe_english(audio_source, model_size=args.model)
             
@@ -312,18 +941,26 @@ def main():
             segments = translate_segments(segments)
             
             # 3. Tạo phụ đề SRT
-            srt_output = args.output or os.path.join(ROOT_DIR, f"TALK11_Subtitles_Facebook_{int(time.time())}.srt")
+            export_dir = os.path.join(ROOT_DIR, "06_EXPORT_FINAL")
+            os.makedirs(export_dir, exist_ok=True)
+            srt_output = args.output or os.path.join(export_dir, f"TALK11_Subtitles_Facebook_{int(time.time())}.srt")
             export_srt_file(segments, srt_output, mode="vi")
             
-            # 4. Nếu là process_video, tạo luôn audio lồng tiếng AI tiếng Việt
+            # 4. Nếu là process_video, tạo luôn audio lồng tiếng AI
             dubbing_result = None
             if args.action == "process_video":
                 dubbing_dir = os.path.join(ROOT_DIR, "03_ASSETS", "Music_SFX")
                 os.makedirs(dubbing_dir, exist_ok=True)
                 dubbed_audio_path = os.path.join(dubbing_dir, f"TALK11_Dubbed_Voice_{int(time.time())}.mp3")
                 
-                full_vi_text = " ".join([s.get("text_vi", "") for s in segments if s.get("text_vi")])
-                voice_ok = generate_vietnamese_voice(full_vi_text, voice_key=args.voice, output_path=dubbed_audio_path, rate=args.rate)
+                # Chọn văn bản theo ngôn ngữ giọng đọc
+                voice_lang = VOICES.get(args.voice, {}).get("lang", "vi")
+                if voice_lang == "en":
+                    full_speech_text = " ".join([s.get("text_en", "") for s in segments if s.get("text_en")])
+                else:
+                    full_speech_text = " ".join([s.get("text_vi", "") for s in segments if s.get("text_vi")])
+
+                voice_ok = generate_vietnamese_voice(full_speech_text, voice_key=args.voice, output_path=dubbed_audio_path, rate=args.rate)
                 dubbing_result = {
                     "success": voice_ok,
                     "audio_file": os.path.relpath(dubbed_audio_path, ROOT_DIR).replace("\\", "/"),

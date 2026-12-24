@@ -6,6 +6,15 @@
     // ========================================================
     // UNDO / REDO STATE MANAGER (CTRL+Z / CTRL+Y)
     // ========================================================
+        function cloneCanvasFast(src) {
+      if (!src || src.width === 0 || src.height === 0) return null;
+      const c = document.createElement('canvas');
+      c.width = src.width;
+      c.height = src.height;
+      c.getContext('2d').drawImage(src, 0, 0);
+      return c;
+    }
+
     function captureAppStateSnapshot() {
       return {
         studentPosX,
@@ -18,11 +27,14 @@
         studentChromaFeather,
         studentChromaDespill,
         studentAiErodeRadius,
+        studentSkinTighten,
         studentMatteCoreProtect,
         studentMatteHairDetail,
         studentMattePreset,
         enablePlantRemoval,
         enableBeauty,
+        beautyWhitening: (typeof beautyWhitening === 'number') ? beautyWhitening : 0.40,
+        beautyFaceBrighten: (typeof beautyFaceBrighten === 'number') ? beautyFaceBrighten : 0.25,
         beautySmoothness,
         beautyBrightness,
         beautyWarmth,
@@ -30,6 +42,8 @@
         beautySaturation,
         beautySharpness,
         enableAutoLighting,
+        enableAudioLeveler: (typeof enableAudioLeveler !== 'undefined') ? enableAudioLeveler : true,
+        enableVoiceIsolate: (typeof enableVoiceIsolate !== 'undefined') ? enableVoiceIsolate : true,
         studentMicVolume,
         currentVocalFilterMode,
         studentDenoiseIntensity,
@@ -43,10 +57,19 @@
         subPosY,
         subScale,
         subtitlesList: JSON.parse(JSON.stringify(subtitlesList)),
-        mediaSlots: JSON.parse(JSON.stringify(mediaSlots)),
+        mediaSlots: mediaSlots.map(s => ({
+          id: s.id,
+          title: s.title,
+          mediaType: s.mediaType,
+          fileName: s.fileName,
+          startSec: s.startSec,
+          endSec: s.endSec,
+          effect: s.effect,
+          mediaElement: s.mediaElement
+        })),
         studentTimeOffset,
         studentCustomKeyColor,
-        userMatteData: (hasUserMatteCorrections && userMatteCorrectionCanvas.width > 0) ? userMatteCorrectionCanvas.toDataURL() : null
+        userMatteData: (hasUserMatteCorrections && userMatteCorrectionCanvas.width > 0) ? cloneCanvasFast(userMatteCorrectionCanvas) : null
       };
     }
 
@@ -88,11 +111,15 @@
         studentChromaFeather = state.studentChromaFeather ?? studentChromaFeather;
         studentChromaDespill = state.studentChromaDespill ?? studentChromaDespill;
         studentAiErodeRadius = state.studentAiErodeRadius ?? studentAiErodeRadius;
+        studentSkinTighten = state.studentSkinTighten ?? studentSkinTighten;
+        window.studentSkinTighten = studentSkinTighten;
         studentMatteCoreProtect = state.studentMatteCoreProtect ?? studentMatteCoreProtect;
         studentMatteHairDetail = state.studentMatteHairDetail ?? studentMatteHairDetail;
         studentMattePreset = state.studentMattePreset ?? studentMattePreset;
         enablePlantRemoval = state.enablePlantRemoval ?? enablePlantRemoval;
         enableBeauty = state.enableBeauty ?? enableBeauty;
+        beautyWhitening = state.beautyWhitening ?? beautyWhitening;
+        beautyFaceBrighten = state.beautyFaceBrighten ?? beautyFaceBrighten;
         beautySmoothness = state.beautySmoothness ?? beautySmoothness;
         beautyBrightness = state.beautyBrightness ?? beautyBrightness;
         beautyWarmth = state.beautyWarmth ?? beautyWarmth;
@@ -100,6 +127,8 @@
         beautySaturation = state.beautySaturation ?? beautySaturation;
         beautySharpness = state.beautySharpness ?? beautySharpness;
         enableAutoLighting = state.enableAutoLighting ?? enableAutoLighting;
+        enableAudioLeveler = state.enableAudioLeveler ?? enableAudioLeveler;
+        enableVoiceIsolate = state.enableVoiceIsolate ?? enableVoiceIsolate;
         studentMicVolume = state.studentMicVolume ?? studentMicVolume;
         currentVocalFilterMode = state.currentVocalFilterMode ?? currentVocalFilterMode;
         studentDenoiseIntensity = state.studentDenoiseIntensity ?? studentDenoiseIntensity;
@@ -115,17 +144,26 @@
         studentCustomKeyColor = state.studentCustomKeyColor ?? studentCustomKeyColor;
 
         if (state.userMatteData) {
-          const uImg = new Image();
-          uImg.onload = () => {
+          if (state.userMatteData instanceof HTMLCanvasElement) {
             if (userMatteCorrectionCanvas.width > 0 && userMatteCorrectionCanvas.height > 0) {
               userMatteCorrectionCtx.clearRect(0, 0, userMatteCorrectionCanvas.width, userMatteCorrectionCanvas.height);
-              userMatteCorrectionCtx.drawImage(uImg, 0, 0, userMatteCorrectionCanvas.width, userMatteCorrectionCanvas.height);
+              userMatteCorrectionCtx.drawImage(state.userMatteData, 0, 0, userMatteCorrectionCanvas.width, userMatteCorrectionCanvas.height);
               hasUserMatteCorrections = true;
               forceChromaReprocess = true;
-              try { render(previewCurrentSec); } catch(err) {}
             }
-          };
-          uImg.src = state.userMatteData;
+          } else if (typeof state.userMatteData === 'string') {
+            const uImg = new Image();
+            uImg.onload = () => {
+              if (userMatteCorrectionCanvas.width > 0 && userMatteCorrectionCanvas.height > 0) {
+                userMatteCorrectionCtx.clearRect(0, 0, userMatteCorrectionCanvas.width, userMatteCorrectionCanvas.height);
+                userMatteCorrectionCtx.drawImage(uImg, 0, 0, userMatteCorrectionCanvas.width, userMatteCorrectionCanvas.height);
+                hasUserMatteCorrections = true;
+                forceChromaReprocess = true;
+                try { render(previewCurrentSec); } catch(err) {}
+              }
+            };
+            uImg.src = state.userMatteData;
+          }
         } else if (state.userMatteData === null && hasUserMatteCorrections) {
           if (userMatteCorrectionCanvas.width > 0 && userMatteCorrectionCanvas.height > 0) {
             userMatteCorrectionCtx.clearRect(0, 0, userMatteCorrectionCanvas.width, userMatteCorrectionCanvas.height);
@@ -135,7 +173,16 @@
         }
 
         if (state.subtitlesList) subtitlesList = JSON.parse(JSON.stringify(state.subtitlesList));
-        if (state.mediaSlots) mediaSlots = JSON.parse(JSON.stringify(state.mediaSlots));
+        if (state.mediaSlots) {
+          const oldList = mediaSlots || [];
+          mediaSlots = state.mediaSlots.map(s => {
+            const match = oldList.find(x => x.id === s.id);
+            return {
+              ...s,
+              mediaElement: s.mediaElement || (match ? match.mediaElement : (typeof imgTopicHistory !== 'undefined' ? imgTopicHistory : null))
+            };
+          });
+        }
 
         // Sync all UI inputs
         const sX = document.getElementById('sliderStudentPosX'); if (sX) sX.value = studentPosX;
@@ -173,6 +220,15 @@
         if (sWizErode) sWizErode.value = studentAiErodeRadius;
         if (lWizErode) lWizErode.textContent = `${studentAiErodeRadius}px`;
 
+        const sTight = document.getElementById('sliderSkinTighten');
+        const lTight = document.getElementById('valSkinTighten');
+        const sWizTight = document.getElementById('sliderWizSkinTighten');
+        const lWizTight = document.getElementById('valWizSkinTighten');
+        if (sTight) sTight.value = studentSkinTighten;
+        if (lTight) lTight.textContent = `${studentSkinTighten}%`;
+        if (sWizTight) sWizTight.value = studentSkinTighten;
+        if (lWizTight) lWizTight.textContent = `${studentSkinTighten}%`;
+
         const sCoreProt = document.getElementById('sliderMatteCoreProtect');
         const lCoreProt = document.getElementById('valMatteCoreProtect');
         if (sCoreProt) sCoreProt.value = studentMatteCoreProtect;
@@ -200,9 +256,12 @@
         if (wizPresetBtns[studentMattePreset]) wizPresetBtns[studentMattePreset].classList.add('active');
 
         if (typeof applyVocalFilterMode === 'function') applyVocalFilterMode(currentVocalFilterMode);
+        if (typeof applyAudioLevelerSetting === 'function') applyAudioLevelerSetting(enableAudioLeveler);
+        if (typeof syncAllBeautySlidersUI === 'function') syncAllBeautySlidersUI();
         if (typeof setStudentBgMode === 'function') setStudentBgMode(studentChromaMode);
         if (typeof syncDurationUI === 'function') syncDurationUI();
         if (typeof renderTimelineTrackBlocks === 'function') renderTimelineTrackBlocks();
+        hasValidBeautyCanvas = false;
         try { render(previewCurrentSec); } catch (e) {}
       } catch (err) {
         console.warn('Restore app state error:', err);
@@ -235,27 +294,13 @@
     }
 
     // Expose Undo/Redo & Snapshot API
+    window.pushUndoState = pushUndoState;
     window.captureAppStateSnapshot = captureAppStateSnapshot;
     window.restoreAppState = restoreAppState;
     window.executeUndo = executeUndo;
     window.executeRedo = executeRedo;
 
-    // Attach global shortcut listener
-    window.addEventListener('keydown', (e) => {
-      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
-      if ((e.ctrlKey || e.metaKey) && (e.key === 'z' || e.key === 'Z')) {
-        e.preventDefault();
-        if (e.shiftKey) {
-          executeRedo();
-        } else {
-          executeUndo();
-        }
-      } else if ((e.ctrlKey || e.metaKey) && (e.key === 'y' || e.key === 'Y')) {
-        e.preventDefault();
-        executeRedo();
-      }
-    });
-
+    // Master shortcut listener in timeline.js handles Ctrl+Z / Ctrl+Y to avoid duplicate triggers
     document.getElementById('btnUndo')?.addEventListener('click', executeUndo);
     document.getElementById('btnRedo')?.addEventListener('click', executeRedo);
 

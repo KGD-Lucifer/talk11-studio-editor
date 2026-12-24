@@ -343,6 +343,41 @@ async function runTests() {
         };
       })()`);
       record('Audio Engine', 'Audio Processing, Vocal Isolation & Silence Cutter Chain', audioCheck.hasStudentAudioChain && audioCheck.hasSilenceCutter, JSON.stringify(audioCheck));
+
+      const aiDubPlaybackCheck = await evalCode(`(async () => {
+        const originalConsoleError = console.error;
+        let playbackErrorLogged = false;
+        try {
+          console.error = (...args) => {
+            playbackErrorLogged = args[0] === 'AI dubbing playback error:';
+          };
+          aiDubAudio = {
+            paused: true,
+            play: () => Promise.reject(new Error('Simulated playback failure')),
+            pause() {}
+          };
+          document.getElementById('btnPlayPauseAiDub')?.click();
+          await new Promise(resolve => setTimeout(resolve, 0));
+          return {
+            playbackErrorLogged,
+            toastText: document.getElementById('toastText')?.textContent || '',
+            hasPlaybackButton: !!document.getElementById('btnPlayPauseAiDub'),
+            audioGlobalIsShared: window.aiDubAudio === aiDubAudio
+          };
+        } finally {
+          console.error = originalConsoleError;
+          aiDubAudio = null;
+        }
+      })()`);
+      record(
+        'Audio Engine',
+        'AI dubbing playback failure is reported',
+        aiDubPlaybackCheck.playbackErrorLogged
+          && aiDubPlaybackCheck.toastText.includes('Simulated playback failure')
+          && aiDubPlaybackCheck.hasPlaybackButton
+          && aiDubPlaybackCheck.audioGlobalIsShared,
+        JSON.stringify(aiDubPlaybackCheck)
+      );
     } catch (err) {
       record('Audio Engine', 'Audio Processing', false, err.message);
     }
@@ -381,6 +416,9 @@ async function runTests() {
     console.log(`Uncaught Exceptions: ${uncaughtExceptions.length}`);
     if (uncaughtExceptions.length > 0) {
       console.log('Uncaught details:', uncaughtExceptions.map(e => e.exception?.description || e.text || JSON.stringify(e)));
+    }
+    if (failed > 0 || consoleErrors.length > 0 || uncaughtExceptions.length > 0) {
+      process.exitCode = 1;
     }
 
     await send('Page.close');

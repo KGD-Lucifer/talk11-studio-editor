@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#070B14" />
+  <meta name="theme-color" content="#1a1d27" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="mobile-web-app-capable" content="yes" />
@@ -48,14 +48,124 @@
 
   <!-- 100% PURE STANDALONE CLIENT-SIDE HTML - KHÔNG CẦN MÁY CHỦ -->
 
+  <!-- ============================================================== -->
+  <!-- 🏠 TALK11 STUDIO - TRANG CHỦ & QUẢN LÝ DỰ ÁN (HOME SCREEN)     -->
+  <!-- ============================================================== -->
+  <div class="talk11-home-screen" id="talk11HomeScreen" style="display: flex;">
+    <header class="home-header">
+      <div class="home-brand">
+        <span class="brand-logo-box" style="background: linear-gradient(135deg, #00C4B4, #0284C7); padding: 4px 10px; font-size: 13px;">CapCut</span>
+        <div class="home-brand-title">
+          <span style="font-size: 15px; font-weight: 900; color: #FFF; letter-spacing: 0.5px;">TALK11 NEWS STUDIO 3D</span>
+          <span class="home-version-badge">v2.1.0 CapCut Edition</span>
+        </div>
+      </div>
+      <div class="home-header-actions" style="display: flex; gap: 8px;">
+        <label class="btn btn-secondary" style="padding: 5px 10px; font-size: 11px; font-weight: 700; color: #38BDF8; border-color: rgba(56,189,248,0.3); cursor: pointer; margin-bottom: 0;" title="Mở dự án từ file .JSON">
+          <span>📂 Mở Dự Án (.JSON)</span>
+          <input type="file" id="inputHomeOpenProjectJSON" accept=".json" style="display: none;">
+        </label>
+        <button type="button" class="btn btn-secondary" id="btnHomeShortcuts" style="padding: 5px 10px; font-size: 11px; font-weight: 700; color: #A78BFA; border-color: rgba(167,139,250,0.3);" title="Xem bảng phím tắt">
+          <span>⌨️ Phím Tắt</span>
+        </button>
+      </div>
+    </header>
+
+    <div class="home-main-content">
+      <div class="home-hero-section">
+        <div class="home-action-card home-card-new-project" id="btnHomeNewProject" title="Bắt đầu biên tập một bản tin thời sự mới">
+          <div class="home-card-icon-glow">
+            <span style="font-size: 26px;">➕</span>
+          </div>
+          <div class="home-card-text">
+            <h2 class="home-card-title">Dự Án Mới</h2>
+            <p class="home-card-desc">Tạo video bản tin thời sự 3D mới với đầy đủ trường quay, TV slide và phụ đề</p>
+          </div>
+          <span class="home-card-badge-start">Bắt Đầu ➔</span>
+        </div>
+
+        <div class="home-action-card home-card-sample-project" id="btnHomeSampleProject" title="Mở bản tin thời sự mẫu của BTV nhí Minh Thành">
+          <div class="home-card-icon-glow">
+            <span style="font-size: 24px;">✨</span>
+          </div>
+          <div class="home-card-text">
+            <h2 class="home-card-title">Dự Án Mẫu TALK11</h2>
+            <p class="home-card-desc">Khám phá trường quay mẫu 3D có sẵn video BTV nhí, TV slide và phụ đề</p>
+          </div>
+          <span class="home-card-badge-start" style="background: rgba(251, 191, 36, 0.18); color: #FBBF24; border-color: rgba(251, 191, 36, 0.4);">Mở Mẫu ➔</span>
+        </div>
+      </div>
+
+      <div class="home-recent-section">
+        <div class="home-section-header">
+          <div class="home-section-title-wrap">
+            <span style="font-size: 16px;">📁</span>
+            <h3 class="home-section-title">Dự Án Gần Đây (Lưu Phiên Cuối)</h3>
+            <span class="home-project-count" id="homeProjectCount">0 dự án</span>
+          </div>
+          <div class="home-section-tools">
+            <input type="text" id="inputSearchProjects" class="home-search-input" placeholder="🔍 Tìm kiếm dự án...">
+            <button type="button" class="btn btn-secondary" id="btnClearAllProjects" style="padding: 4px 8px; font-size: 10px; color: #FCA5A5; border-color: rgba(239, 68, 68, 0.3);" title="Xóa tất cả lịch sử dự án">
+              🗑️ Xóa Lịch Sử
+            </button>
+          </div>
+        </div>
+
+        <div class="home-projects-grid" id="homeProjectsGrid">
+          <!-- Danh sách dự án gần đây được render tự động -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================================== -->
+  <!-- 🎬 TALK11 STUDIO - WORKSPACE BIÊN TẬP (EDITOR SCREEN)          -->
+  <!-- ============================================================== -->
+  <div class="talk11-editor-screen" id="talk11EditorScreen" style="display: none; flex-direction: column; width: 100vw; height: 100vh; overflow: hidden;">
+
   <!-- HEADER -->
   <header>
     <div class="header-top-row">
-      <div class="capcut-brand-left">
-        <button type="button" class="capcut-brand-btn" title="CapCut Pro NLE Workflow">
+      <div class="capcut-brand-left" style="position: relative; display: flex; align-items: center; gap: 4px;">
+        <button type="button" class="capcut-brand-btn" id="btnBackToHome" style="background: rgba(0, 196, 180, 0.15); border: 1px solid rgba(0, 196, 180, 0.4); padding: 3px 8px;" title="Quay về Trang chủ (Tự động lưu dự án)">
+          <span style="font-size: 12px;">🏠</span>
+          <span style="font-size: 11px; font-weight: 800; color: #00C4B4;">Trang Chủ</span>
+        </button>
+        <button type="button" class="capcut-brand-btn" id="btnCapcutMenu" title="CapCut Pro NLE Menu">
           <span class="brand-logo-box" style="background: linear-gradient(135deg, #00C4B4, #0284C7); padding: 2px 7px;">CapCut</span>
           <span style="font-size: 11px; font-weight: 800; color: #FFF;">Menu ▾</span>
         </button>
+        <!-- CapCut PC Dropdown Menu -->
+        <div class="capcut-dropdown-menu" id="capcutBrandMenuDropdown" style="display: none; position: absolute; top: 38px; left: 0; background: #252a38; border: 1.5px solid rgba(255,255,255,0.2); border-radius: 8px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); z-index: 1000; min-width: 210px; padding: 6px 0;">
+          <a class="capcut-menu-item" id="menuItemBackToHome" style="display: flex; align-items: center; justify-content: space-between; padding: 7px 14px; color: #00E5D4; font-size: 12px; font-weight: 700; cursor: pointer; text-decoration: none;">
+            <span>🏠 Về Trang Chủ</span>
+          </a>
+          <div style="height: 1px; background: rgba(255,255,255,0.12); margin: 4px 0;"></div>
+          <a class="capcut-menu-item" id="menuItemNewProject" style="display: flex; align-items: center; justify-content: space-between; padding: 7px 14px; color: #FFFFFF; font-size: 12px; font-weight: 700; cursor: pointer; text-decoration: none;">
+            <span>📄 Làm dự án mới</span>
+          </a>
+          <a class="capcut-menu-item" id="menuItemSaveProject" style="display: flex; align-items: center; justify-content: space-between; padding: 7px 14px; color: #FFFFFF; font-size: 12px; font-weight: 700; cursor: pointer; text-decoration: none;">
+            <span>💾 Lưu dự án...</span>
+            <span style="font-size: 10px; color: #CBD5E1;">Ctrl+S</span>
+          </a>
+          <a class="capcut-menu-item" id="menuItemOpenProject" style="display: flex; align-items: center; justify-content: space-between; padding: 7px 14px; color: #FFFFFF; font-size: 12px; font-weight: 700; cursor: pointer; text-decoration: none;">
+            <span>📂 Mở dự án (.JSON)...</span>
+            <span style="font-size: 10px; color: #CBD5E1;">Ctrl+O</span>
+          </a>
+          <div style="height: 1px; background: rgba(255,255,255,0.12); margin: 4px 0;"></div>
+          <a class="capcut-menu-item" id="menuItemShortcuts" style="display: flex; align-items: center; justify-content: space-between; padding: 7px 14px; color: #A78BFA; font-size: 12px; font-weight: 700; cursor: pointer; text-decoration: none;">
+            <span>⌨️ Bảng phím tắt CapCut</span>
+            <span style="font-size: 10px; color: #A78BFA;">?</span>
+          </a>
+          <a class="capcut-menu-item" id="menuItemExport" style="display: flex; align-items: center; justify-content: space-between; padding: 7px 14px; color: #34D399; font-size: 12px; font-weight: 800; cursor: pointer; text-decoration: none;">
+            <span>📥 Xuất Video Full HD</span>
+            <span style="font-size: 10px; color: #34D399;">Ctrl+E</span>
+          </a>
+          <a class="capcut-menu-item" id="menuItemExportCapcutDraft" style="display: flex; align-items: center; justify-content: space-between; padding: 7px 14px; color: #00E5D4; font-size: 12px; font-weight: 800; cursor: pointer; text-decoration: none;">
+            <span>🎬 Xuất sang CapCut PC Draft</span>
+            <span style="font-size: 10px; background: rgba(0,229,212,0.2); color: #00E5D4; padding: 1px 4px; border-radius: 3px;">Auto</span>
+          </a>
+        </div>
         <div class="brand" style="margin-left: 4px;">
           <div class="brand-logo-box">TALK11</div>
           <h1 style="display: none;">TRƯỜNG QUAY THỜI SỰ 3D & TIMELINE NLE CHUYÊN NGHIỆP</h1>
@@ -76,60 +186,66 @@
       </div>
 
       <!-- Resolution Selector -->
-      <select id="selectExportResolution" class="form-control" style="width: auto; padding: 4px 7px; font-size: 10.5px; font-weight: 700; background: #0F172A; color: #FBBF24; border: 1px solid rgba(251,191,36,0.4); border-radius: 6px;" title="Độ phân giải xuất video">
-        <option value="1080p" selected>1080p Full HD</option>
-        <option value="720p">720p HD (Nhanh)</option>
-        <option value="4k">4K UHD (Cực nét)</option>
+      <select id="selectExportResolution" class="form-control" style="width: auto; padding: 4px 6px; font-size: 10.5px; font-weight: 700; background: #0F172A; color: #FBBF24; border: 1px solid rgba(251,191,36,0.4); border-radius: 6px;" title="Độ phân giải xuất video">
+        <option value="1080p" selected>1080p FHD</option>
+        <option value="720p">720p HD</option>
+        <option value="4k">4K UHD</option>
       </select>
 
-      <!-- FPS Selector (60 - 120 FPS Siêu Mượt) -->
-      <select id="selectExportFps" class="form-control" style="width: auto; padding: 4px 7px; font-size: 10.5px; font-weight: 700; background: #0F172A; color: #38BDF8; border: 1px solid rgba(56,189,248,0.4); border-radius: 6px;" title="Tốc độ khung hình (60 - 120 FPS siêu mượt)">
-        <option value="120">🚀 120 FPS (Siêu Mượt Cực Đại)</option>
-        <option value="60" selected>⚡ 60 FPS (Phát Sóng Mượt Chuẩn TV)</option>
-        <option value="30">30 FPS (Chuẩn cơ bản)</option>
-        <option value="24">24 FPS (Điện ảnh)</option>
+      <!-- FPS Selector -->
+      <select id="selectExportFps" class="form-control" style="width: auto; padding: 4px 6px; font-size: 10.5px; font-weight: 700; background: #0F172A; color: #38BDF8; border: 1px solid rgba(56,189,248,0.4); border-radius: 6px;" title="Tốc độ khung hình (60 FPS chuẩn TV)">
+        <option value="60" selected>⚡ 60 FPS</option>
+        <option value="120">🚀 120 FPS</option>
+        <option value="30">30 FPS</option>
+        <option value="24">24 FPS</option>
       </select>
 
-      <!-- Export Mode Selector (Composite vs Green Screen vs WebM Alpha vs Alpha Matte) -->
-      <select id="selectExportMode" class="form-control" style="width: auto; padding: 4px 7px; font-size: 10.5px; font-weight: 700; background: #0F172A; color: #34D399; border: 1px solid rgba(52,211,153,0.4); border-radius: 6px;" title="Chế độ xuất: Bản tin hoàn chỉnh, Tách nền trong suốt WebM VP9 hoặc Màn xanh CapCut">
-        <option value="full" selected>🎬 Bản Tin Hoàn Chỉnh (3D Studio)</option>
-        <option value="transparent_webm">✨ Tách Nền Trong Suốt (WebM VP9 Alpha)</option>
-        <option value="alpha_matte">🏁 Mặt Nạ Alpha Trắng Đen (Luma Matte)</option>
-        <option value="greenscreen">🟩 Màn Xanh (Chroma Key CapCut)</option>
+      <!-- Export Mode Selector -->
+      <select id="selectExportMode" class="form-control" style="width: auto; padding: 4px 6px; font-size: 10.5px; font-weight: 700; background: #0F172A; color: #34D399; border: 1px solid rgba(52,211,153,0.4); border-radius: 6px;" title="Chế độ xuất: Bản tin 3D, Tách nền trong suốt WebM hoặc Màn xanh">
+        <option value="full" selected>🎬 3D Studio</option>
+        <option value="transparent_webm">✨ WebM Alpha</option>
+        <option value="alpha_matte">🏁 Alpha Matte</option>
+        <option value="greenscreen">🟩 Màn Xanh</option>
       </select>
 
       <!-- Snapshot PNG Button -->
-      <button type="button" class="btn btn-secondary" id="btnHeaderSnapshot" style="padding: 5px 9px; font-size: 11px; font-weight: 700; border-color: rgba(255,107,0,0.4); color: #FFB703;" title="Chụp ảnh khung hình hiện tại thành file PNG 1080p sắc nét">
-        📸 Chụp Ảnh
+      <button type="button" class="btn btn-secondary" id="btnHeaderSnapshot" style="padding: 4px 7px; font-size: 10.5px; font-weight: 700; border-color: rgba(255,107,0,0.4); color: #FFB703;" title="Chụp ảnh khung hình hiện tại thành file PNG 1080p sắc nét">
+        📸 Chụp
       </button>
 
-      <!-- Undo / Redo Buttons (Ctrl+Z / Ctrl+Y) -->
-      <div style="display: flex; gap: 3px;">
-        <button type="button" class="btn btn-secondary" id="btnUndo" style="padding: 5px 8px; font-size: 10.5px; font-weight: 700; color: #E2E8F0; border-color: rgba(255,255,255,0.25);" title="Hoàn tác bước trước (Ctrl+Z)" disabled>
-          <span>↩️</span> Hoàn Tác
+      <!-- Undo / Redo Buttons -->
+      <div style="display: flex; gap: 2px;">
+        <button type="button" class="btn btn-secondary" id="btnUndo" style="padding: 4px 6px; font-size: 11px; font-weight: 700; color: #E2E8F0; border-color: rgba(255,255,255,0.2);" title="Hoàn tác bước trước (Ctrl+Z)" disabled>
+          <span>↩️</span>
         </button>
-        <button type="button" class="btn btn-secondary" id="btnRedo" style="padding: 5px 8px; font-size: 10.5px; font-weight: 700; color: #E2E8F0; border-color: rgba(255,255,255,0.25);" title="Làm lại bước sau (Ctrl+Y)" disabled>
-          <span>↪️</span> Làm Lại
+        <button type="button" class="btn btn-secondary" id="btnRedo" style="padding: 4px 6px; font-size: 11px; font-weight: 700; color: #E2E8F0; border-color: rgba(255,255,255,0.2);" title="Làm lại bước sau (Ctrl+Y)" disabled>
+          <span>↪️</span>
         </button>
       </div>
 
       <!-- Project Save/Open Buttons -->
-      <div style="display: flex; gap: 3px;">
-        <button type="button" class="btn btn-secondary" id="btnSaveProjectJSON" style="padding: 5px 7px; font-size: 10px; color: #67E8F9; border-color: rgba(56,189,248,0.3);" title="Lưu toàn bộ dự án thành file .JSON">💾 Lưu</button>
-        <label class="btn btn-secondary" style="padding: 5px 7px; font-size: 10px; color: #A7F3D0; border-color: rgba(16,185,129,0.3); cursor: pointer; margin-bottom: 0;" title="Mở lại file dự án .JSON">
+      <div style="display: flex; gap: 2px;">
+        <button type="button" class="btn btn-secondary" id="btnSaveProjectJSON" style="padding: 4px 6px; font-size: 10px; color: #67E8F9; border-color: rgba(56,189,248,0.3);" title="Lưu toàn bộ dự án thành file .JSON (Ctrl+S)">💾 Lưu</button>
+        <label class="btn btn-secondary" style="padding: 4px 6px; font-size: 10px; color: #A7F3D0; border-color: rgba(16,185,129,0.3); cursor: pointer; margin-bottom: 0;" title="Mở lại file dự án .JSON (Ctrl+O)">
           📂 Mở
           <input type="file" id="inputOpenProjectJSON" accept=".json" style="display: none;">
         </label>
       </div>
 
-      <!-- Child Privacy & Parental Control Button -->
-      <button type="button" class="btn btn-secondary" id="btnChildPrivacy" style="padding: 5px 8px; font-size: 10.5px; font-weight: 700; color: #34D399; border-color: rgba(52,211,153,0.35);" title="Cam kết bảo vệ dữ liệu trẻ em & Xóa sạch dữ liệu trên thiết bị này">
-        🛡️ Quyền Riêng Tư
+      <!-- Child Privacy Button -->
+      <button type="button" class="btn btn-secondary" id="btnChildPrivacy" style="padding: 4px 7px; font-size: 10.5px; font-weight: 700; color: #34D399; border-color: rgba(52,211,153,0.35);" title="Cam kết bảo vệ dữ liệu trẻ em & Quyền riêng tư">
+        🛡️ Bảo Mật
       </button>
 
       <!-- Main Export Video Button -->
-      <button type="button" class="btn btn-video btn-capcut-export" id="btnQuickStudio60s" style="padding: 5px 14px; font-size: 11.5px; font-weight: 800; border-radius: 6px; background: linear-gradient(135deg, #00C4B4 0%, #059669 100%); color: white; border: none; cursor: pointer; display: flex; align-items: center; gap: 6px; box-shadow: 0 2px 10px rgba(0,196,180,0.35);">
-        <span style="font-size: 13px;">📥</span> <span id="btnExportText">Xuất</span>
+      <button type="button" class="btn btn-video btn-capcut-export" id="btnQuickStudio60s" style="padding: 5px 12px; font-size: 11.5px; font-weight: 800; border-radius: 6px; background: linear-gradient(135deg, #00C4B4 0%, #059669 100%); color: white; border: none; cursor: pointer; display: flex; align-items: center; gap: 5px; flex-shrink: 0; box-shadow: 0 2px 10px rgba(0,196,180,0.4);" title="Xuất video hoàn chỉnh (Ctrl+E)">
+        <span style="font-size: 12px;">📥</span> <span id="btnExportText">Xuất Video</span>
+      </button>
+
+      <!-- CAPCUT PC DRAFT 1-CLICK EXPORT BUTTON (HMcapcutauto & Concat Engine) -->
+      <button type="button" class="btn btn-capcut-draft-export" id="btnExportCapcutDraft" style="padding: 5px 12px; font-size: 11.5px; font-weight: 800; border-radius: 6px; background: linear-gradient(135deg, #00C4B4 0%, #0284C7 100%); color: white; border: 1px solid rgba(255,255,255,0.3); cursor: pointer; display: flex; align-items: center; gap: 5px; flex-shrink: 0; box-shadow: 0 2px 10px rgba(2,132,199,0.4);" title="Xuất thẳng dự án sang CapCut PC (Mở CapCut là có sẵn)">
+        <span style="background: #000; color: #00E5D4; font-size: 9.5px; font-weight: 900; padding: 1px 4px; border-radius: 3px;">CapCut</span>
+        <span>Xuất Draft PC</span>
       </button>
     </div>
   </header>
@@ -157,9 +273,15 @@
     <div class="capcut-top-row">
     <!-- PANE 1 (LEFT): KHO TÀI NGUYÊN & MEDIA (CAPCUT ASSET LIBRARY) -->
     <div class="capcut-panel capcut-panel-media" id="capcutPanelMedia">
-      <!-- CapCut Media Tabs Nav -->
+      <!-- CapCut Media Tabs Nav (1. 3 Bước Nhanh -> 2. Trường quay -> 3. Tệp phương tiện -> 4. Âm thanh -> 5. Chú thích -> 6. Hiệu ứng) -->
       <div class="capcut-media-tabs-nav" id="capcutMediaTabsNav">
-        <button type="button" class="capcut-media-tab active" data-mediatab="media" title="Tệp phương tiện (Video & Hình ảnh)">
+        <button type="button" class="capcut-media-tab active" data-mediatab="wizard" title="3 Bước Nhanh Cho Bé (Khuyên dùng)">
+          <span>⚡</span> <span>3 Bước Nhanh</span>
+        </button>
+        <button type="button" class="capcut-media-tab" data-mediatab="theme" title="Bối cảnh trường quay 3D">
+          <span>🏛️</span> <span>Trường quay</span>
+        </button>
+        <button type="button" class="capcut-media-tab" data-mediatab="media" title="Tệp phương tiện (Video & Hình ảnh)">
           <span>📁</span> <span>Tệp phương tiện</span>
         </button>
         <button type="button" class="capcut-media-tab" data-mediatab="audio" title="Âm thanh & Sound FX">
@@ -168,25 +290,19 @@
         <button type="button" class="capcut-media-tab" data-mediatab="subs" title="Phụ đề & Lời dẫn">
           <span>💬</span> <span>Chú thích</span>
         </button>
-        <button type="button" class="capcut-media-tab" data-mediatab="theme" title="Trường quay 3D">
-          <span>🏛️</span> <span>Trường quay</span>
-        </button>
         <button type="button" class="capcut-media-tab" data-mediatab="fx" title="Hiệu ứng Camera 3D">
           <span>✨</span> <span>Hiệu ứng</span>
-        </button>
-        <button type="button" class="capcut-media-tab" data-mediatab="wizard" title="3 Bước Nhanh Cho Bé">
-          <span>⚡</span> <span>3 Bước Nhanh</span>
         </button>
       </div>
 
       <!-- CapCut Media Content Views -->
       <div class="capcut-media-content" id="capcutMediaContent">
-        <!-- VIEW 1: TỆP PHƯƠNG TIỆN -->
-        <div class="capcut-media-view" id="viewCapcutMedia">
+        <!-- VIEW: TỆP PHƯƠNG TIỆN -->
+        <div class="capcut-media-view" id="viewCapcutMedia" style="display: none;">
           <div style="display: flex; gap: 6px; margin-bottom: 8px;">
             <label class="btn-capcut-import-big" style="flex: 1.3;" title="Nhập video học sinh từ máy tính">
               <span>➕ Nhập Video BTV</span>
-              <input type="file" id="inputStudentVideoFile" accept="video/*" style="display: none;">
+              <input type="file" id="inputStudentVideoFile" accept="video/*,image/*" style="display: none;">
             </label>
             <label class="btn btn-secondary" style="flex: 1; padding: 6px; font-size: 10px; font-weight: 700; border-color: rgba(56,189,248,0.4); color: #38BDF8; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 4px;" title="Nhập video hoặc ảnh bài học chiếu lên TV">
               <span>📺 Nhập TV Slide</span>
@@ -205,7 +321,7 @@
             <!-- Card 1: Video BTV Nhí -->
             <div class="capcut-asset-card active" id="assetCardStudentVideo" title="Click để chọn & tinh chỉnh BTV nhí">
               <div class="capcut-asset-thumb">
-                <img id="thumbStudentVideo" src="03_ASSETS/STUDENT_SAMPLES/talk11_sample_girl.png" alt="Video BTV Nhí" onerror="this.style.display='none'">
+                <img id="thumbStudentVideo" src="03_ASSETS/Studio_Backgrounds/studio_talk11_student.jpg" alt="Video BTV Nhí" onerror="this.style.display='none'">
                 <span class="capcut-asset-badge-added">Đã thêm</span>
                 <span class="capcut-asset-badge-duration" id="assetBadgeStudentDuration">05:49</span>
               </div>
@@ -218,7 +334,7 @@
             <!-- Card 2: TV Media Slide -->
             <div class="capcut-asset-card" id="assetCardTvMedia" title="Click để chọn & tinh chỉnh TV">
               <div class="capcut-asset-thumb">
-                <img id="thumbTvMedia" src="03_ASSETS/STUDIO_3D_BACKGROUNDS/talk11_tv_slide_sample.png" alt="TV Media" onerror="this.style.display='none'">
+                <img id="thumbTvMedia" src="03_ASSETS/Studio_Backgrounds/topic_science_space.jpg" alt="TV Media" onerror="this.style.display='none'">
                 <span class="capcut-asset-badge-added" style="background: #FF8C00;">Đã thêm</span>
                 <span class="capcut-asset-badge-duration" id="assetBadgeTvDuration">00:10</span>
               </div>
@@ -231,7 +347,7 @@
             <!-- Card 3: Studio Theme Background -->
             <div class="capcut-asset-card" id="assetCardStudioTheme" title="Click để chọn Trường quay">
               <div class="capcut-asset-thumb">
-                <img id="thumbStudioTheme" src="03_ASSETS/STUDIO_3D_BACKGROUNDS/talk11_modern_news.png" alt="Studio Background" onerror="this.style.display='none'">
+                <img id="thumbStudioTheme" src="03_ASSETS/Studio_Backgrounds/studio_talk11_talkshow_solo.jpg" alt="Studio Background" onerror="this.style.display='none'">
                 <span class="capcut-asset-badge-added" style="background: #38BDF8;">3D Studio</span>
                 <span class="capcut-asset-badge-duration">1080p</span>
               </div>
@@ -282,7 +398,7 @@
           </div>
 
           <!-- BACKGROUND MUSIC (BGM) UPLOAD & VOLUME -->
-          <div style="background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(251, 191, 36, 0.25); border-radius: 6px; padding: 6px 8px; margin-top: 5px; display: flex; flex-direction: column; gap: 4px;">
+          <div style="background: rgba(38, 44, 60, 0.85); border: 1px solid rgba(251, 191, 36, 0.25); border-radius: 6px; padding: 6px 8px; margin-top: 5px; display: flex; flex-direction: column; gap: 4px;">
             <div style="display: flex; align-items: center; justify-content: space-between;">
               <div style="display: flex; align-items: center; gap: 5px; font-size: 10.5px; font-weight: 800; color: #FBBF24;">
                 <span>🎵</span> <span>Nhạc Nền Bản Tin (BGM):</span>
@@ -305,6 +421,34 @@
               <input type="range" class="range-slider" id="sliderSfxMasterVolume" min="0" max="150" step="5" value="100" style="accent-color: #38BDF8;">
               <span id="valSfxMasterVolume" style="font-family: monospace; font-size: 9.5px; color: #38BDF8; min-width: 32px; text-align: right;">100%</span>
             </div>
+
+            <!-- CÔNG NGHỆ HAIZFLOW: TỰ ĐỘNG HẠ NHẠC NỀN KHI NÓI (AUDIO DUCKING v1.0.3) -->
+            <div style="background: rgba(0, 229, 212, 0.08); border: 1.5px solid rgba(0, 229, 212, 0.35); border-radius: 6px; padding: 6px 8px; margin-top: 5px; display: flex; flex-direction: column; gap: 4px;">
+              <div style="display: flex; align-items: center; justify-content: space-between;">
+                <div style="display: flex; align-items: center; gap: 5px; font-size: 10px; font-weight: 800; color: #00E5D4;">
+                  <span>⚡</span> <span>Hạ Nhạc Nền Tự Động (HaizFlow Ducking):</span>
+                </div>
+                <span style="font-size: 8px; background: rgba(0,229,212,0.15); color: #00E5D4; padding: 1px 4px; border-radius: 3px; border: 1px solid rgba(0,229,212,0.3);">v1.0.3</span>
+              </div>
+              <div style="display: flex; align-items: center; justify-content: space-between; font-size: 9px; color: #CBD5E1;">
+                <span>Mức nén khi BTV lên tiếng:</span>
+                <div style="display: flex; align-items: center; gap: 4px;">
+                  <select id="selectAudioDuckingDbLeft" style="font-size: 8.5px; padding: 1px 4px; background: #0F172A; color: #00E5D4; border: 1px solid rgba(0,229,212,0.4); border-radius: 4px; outline: none;">
+                    <option value="-8">-8 dB (Nhẹ)</option>
+                    <option value="-14" selected>-14 dB (Chuẩn HaizFlow)</option>
+                    <option value="-18">-18 dB (Rõ lời)</option>
+                    <option value="-24">-24 dB (Tối đa)</option>
+                  </select>
+                  <button type="button" class="btn btn-secondary" id="btnApplyDuckingLeft" style="padding: 2px 6px; font-size: 8.5px; color: #00E5D4; border-color: rgba(0,229,212,0.4); font-weight: 800;" title="Áp dụng hòa âm tự động giảm nhạc nền khi BTV nói">
+                    ⚡ Hòa Âm
+                  </button>
+                </div>
+              </div>
+              <label style="cursor: pointer; display: flex; align-items: center; gap: 5px; font-size: 8.5px; color: #94A3B8; margin-top: 2px; margin-bottom: 0;">
+                <input type="checkbox" id="chkAudioDuckingLeft" checked style="accent-color: #00C4B4; width: 12px; height: 12px;">
+                <span>Tự động giảm BGM khi phát hiện tiếng học viên</span>
+              </label>
+            </div>
           </div>
 
           <!-- AUTO PLACE SFX TRANSITIONS BUTTON -->
@@ -315,7 +459,7 @@
           </div>
 
           <!-- THANH TÁC VỤ TẢI SOUND EFFECT TỪ MẠNG XÃ HỘI (TIKTOK, CAPCUT, YOUTUBE) -->
-          <div style="background: rgba(15, 23, 42, 0.75); border: 1.5px solid rgba(16, 185, 129, 0.35); border-radius: 7px; padding: 7px 9px; margin-top: 6px; margin-bottom: 6px;">
+          <div style="background: rgba(38, 44, 60, 0.85); border: 1.5px solid rgba(16, 185, 129, 0.35); border-radius: 7px; padding: 7px 9px; margin-top: 6px; margin-bottom: 6px;">
             <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 5px;">
               <div style="display: flex; align-items: center; gap: 5px; font-size: 10.5px; font-weight: 800; color: #34D399;">
                 <span>📥</span>
@@ -331,9 +475,7 @@
               </label>
               
             </div>
-            <div style="font-size: 8.5px; color: #94A3B8; margin-top: 4px;">
-              💡 Kéo thả trực tiếp file .mp3, .wav vào màn hình để nạp nhanh!
-            </div>
+            
           </div>
 
           <!-- Kho 10 âm thanh kéo thả chuẩn Vlog & Phóng Sự -->
@@ -363,102 +505,327 @@
 
         </div>
 
-        <!-- VIEW 3: CHÚ THÍCH (SUBTITLES) -->
+        <!-- VIEW 3: CHÚ THÍCH & PHỤ ĐỀ (SUBTITLES & BILINGUAL VOICEOVER) -->
         <div class="capcut-media-view" id="viewCapcutSubs" style="display: none;">
-          <div style="background: rgba(14, 165, 233, 0.08); border: 1px solid rgba(56, 189, 248, 0.3); border-radius: 7px; padding: 10px;">
-            <div style="font-size: 11px; font-weight: 800; color: #38BDF8; margin-bottom: 6px;">💬 QUẢN LÝ PHỤ ĐỀ & LỜI DẪN:</div>
-            <p style="font-size: 10px; color: #94A3B8; margin-bottom: 8px;">Nhấn vào mục <b>Phụ Đề (Mục 3)</b> ở bảng Chi Tiết bên phải để mở bộ dịch Whisper AI, phụ đề song ngữ và chạy chữ Karaoke.</p>
-            <button type="button" class="btn btn-secondary" onclick="document.querySelector('.sidebar-tab-pill[data-tab=\'pillar3\']')?.click();" style="width: 100%; justify-content: center; font-size: 10.5px; font-weight: 700; color: #38BDF8; border-color: rgba(56,189,248,0.4);">
-              Mở Bộ Quản Lý Phụ Đề Chi Tiết ➔
+          <div style="background: rgba(14, 165, 233, 0.08); border: 1.5px solid rgba(56, 189, 248, 0.35); border-radius: 8px; padding: 8px; display: flex; flex-direction: column; gap: 8px;">
+            <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid rgba(56, 189, 248, 0.2); padding-bottom: 5px;">
+              <span style="font-size: 11px; font-weight: 800; color: #38BDF8; display: flex; align-items: center; gap: 5px;">
+                <span>💬</span> <span>Phụ Đề & Phát Thanh Viên Song Ngữ</span>
+              </span>
+              <span style="font-size: 8px; background: rgba(56,189,248,0.15); color: #38BDF8; padding: 1px 5px; border-radius: 4px; font-weight: 800;">Whisper + Edge TTS</span>
+            </div>
+
+            <!-- Tự động tạo phụ đề Whisper AI -->
+            <div style="background: rgba(38, 44, 60, 0.85); border: 1px solid rgba(255,255,255,0.08); border-radius: 6px; padding: 6px 8px; display: flex; flex-direction: column; gap: 4px;">
+              <div style="font-size: 9.5px; font-weight: 700; color: #FBBF24;">⚡ Tạo Phụ Đề Tự Động (AI Speech-to-Text):</div>
+              <div style="font-size: 8.5px; color: #94A3B8;">Tự động nhận diện giọng nói bé và sinh phụ đề khớp từng mili-giây:</div>
+              <div style="display:flex; gap:4px;">
+                <select id="selectSubTabAudioCleaning" class="form-control" style="font-size:9px; flex:1;" title="Chế độ lọc giọng bé và tạp âm">
+                  <option value="off">Giữ âm gốc</option>
+                  <option value="light" selected>Khử ồn nhẹ</option>
+                  <option value="strong">Khử ồn mạnh + tách lời</option>
+                </select>
+              </div>
+              <div style="display:flex; gap:4px;">
+                <select id="selectSubTabLanguage" class="form-control" style="font-size:9px; flex:1;" title="Ngôn ngữ lời nói">
+                  <option value="auto" selected>Tự động nhận diện</option>
+                  <option value="vi">Tiếng Việt</option>
+                  <option value="en-US">Tiếng Anh - Mỹ</option>
+                  <option value="en-GB">Tiếng Anh - Anh</option>
+                </select>
+                <select id="selectSubTabAccent" class="form-control" style="font-size:9px; flex:1;" title="Giọng vùng hoặc giúp nhận tốt giọng trẻ">
+                  <option value="auto" selected>Giọng tự động</option>
+                  <option value="en-US">Anh-Mỹ 🇺🇸</option>
+                  <option value="en-GB">Anh-Anh 🇬🇧</option>
+                </select>
+              </div>
+              <button type="button" class="btn btn-video" id="btnSubTabAutoGenerate" style="width: 100%; justify-content: center; font-size: 9.5px; font-weight: 800; padding: 5px; background: linear-gradient(135deg, #0284C7 0%, #0369A1 100%);">
+                ⚡ Nhận Diện & Tạo Sub Chuẩn Xác
+              </button>
+            </div>
+
+            <!-- Thư viện 5 Giọng Đọc Song Ngữ (HaizFlow Bilingual Voices) -->
+            <div style="background: rgba(38, 44, 60, 0.85); border: 1px solid rgba(0, 229, 212, 0.3); border-radius: 6px; padding: 6px 8px; display: flex; flex-direction: column; gap: 5px;">
+              <div style="display: flex; align-items: center; justify-content: space-between;">
+                <span style="font-size: 9.5px; font-weight: 800; color: #00E5D4;">🎙️ Giọng Phát Thanh Viên Song Ngữ (5 Giọng):</span>
+                <span style="font-size: 8px; color: #94A3B8;">HaizFlow v1.0.3</span>
+              </div>
+              <div style="display: flex; gap: 4px;">
+                <select id="selectSubTabDubVoice" class="form-control" style="font-size: 9px; font-weight: 700; color: #00E5D4; background: #0F172A; padding: 3px 6px; flex: 1; border: 1px solid rgba(0,229,212,0.4); border-radius: 4px;">
+                  <option value="vi_namminh" selected>🇻🇳 BTV Nam Minh (VTV Nam)</option>
+                  <option value="vi_hoaimy">🇻🇳 BTV Hoài My (Thuyết minh Nữ)</option>
+                  <option value="en_jenny">🇺🇸 BTV Jenny (English US Nữ - Chuẩn Mỹ)</option>
+                  <option value="en_guy">🇺🇸 BTV Guy (English US Nam)</option>
+                  <option value="en_sonia">🇬🇧 BTV Sonia (English UK BBC)</option>
+                </select>
+                <button type="button" class="btn btn-secondary" id="btnSubTabPreviewVoice" style="padding: 2px 7px; font-size: 9px; font-weight: 700; color: #FBBF24; border-color: rgba(251,191,36,0.4);" title="Nghe câu đọc mẫu">
+                  ▶ Nghe
+                </button>
+              </div>
+              <button type="button" class="btn btn-secondary" id="btnSubTabGenerateDub" style="width: 100%; justify-content: center; font-size: 9px; font-weight: 800; color: #00E5D4; border-color: rgba(0,229,212,0.4); padding: 4px;" title="Tạo file thuyết minh AI khớp bài">
+                ✨ Lồng Tiếng AI Phát Thanh Viên
+              </button>
+            </div>
+
+            <!-- Preset Giao Diện Phụ Đề Nhanh -->
+            <div style="background: rgba(38, 44, 60, 0.85); border: 1px solid rgba(255,255,255,0.08); border-radius: 6px; padding: 6px 8px; display: flex; flex-direction: column; gap: 4px;">
+              <div style="font-size: 9.5px; font-weight: 700; color: #F59E0B;">🎯 Kiểu Dáng Hiển Thị Phụ Đề:</div>
+              <div style="display: flex; gap: 4px;">
+                <button type="button" class="btn btn-secondary" id="btnSubTabPresetReels" style="flex: 1; padding: 3px; font-size: 8.5px; font-weight: 700; color: #FDE68A; border-color: rgba(245,158,11,0.4);" title="Chữ vàng viền đen chuẩn Facebook Reels & TikTok">
+                  📱 Reels Vàng
+                </button>
+                <button type="button" class="btn btn-secondary" id="btnSubTabPresetNews" style="flex: 1; padding: 3px; font-size: 8.5px; font-weight: 700; color: #BAE6FD; border-color: rgba(56,189,248,0.4);" title="Khung kính chữ trắng chuẩn Bản Tin Thời Sự">
+                  📺 Khung Thời Sự
+                </button>
+                <button type="button" class="btn btn-secondary" id="btnSubTabExportSrt" style="padding: 3px 6px; font-size: 8.5px; font-weight: 700; color: #34D399; border-color: rgba(52,211,153,0.4);" title="Tải file phụ đề .SRT">
+                  📥 Xuất SRT
+                </button>
+              </div>
+            </div>
+
+            <!-- Nút mở Pillar 3 để căn chỉnh chi tiết -->
+            <button type="button" class="btn btn-secondary" onclick="document.querySelector('.sidebar-tab-pill[data-tab=\'pillar3\']')?.click();" style="width: 100%; justify-content: center; font-size: 9px; font-weight: 700; color: #38BDF8; border-color: rgba(56,189,248,0.4); padding: 4px;">
+              ⚙️ Mở Bộ Căn Chỉnh Phụ Đề & Vị Trí Chi Tiết (Mục 3) ➔
             </button>
           </div>
         </div>
 
-        <!-- VIEW 4: TRƯỜNG QUAY (STUDIO THEMES) -->
-        <div class="capcut-media-view" id="viewCapcutThemes" style="display: none;">
-          <div style="background: rgba(255, 107, 0, 0.08); border: 1px solid rgba(255, 107, 0, 0.3); border-radius: 7px; padding: 10px;">
-            <div style="font-size: 11px; font-weight: 800; color: #FFB703; margin-bottom: 6px;">🏛️ BỐI CẢNH TRƯỜNG QUAY 3D:</div>
-            <p style="font-size: 10px; color: #94A3B8; margin-bottom: 8px;">Nhấn vào mục <b>Trường Quay (Mục 1)</b> ở bảng Chi Tiết bên phải để chuyển đổi giữa Thời sự VTV, Talkshow bàn 3D và Google Meet.</p>
-            <button type="button" class="btn btn-secondary" onclick="document.querySelector('.sidebar-tab-pill[data-tab=\'pillar1\']')?.click();" style="width: 100%; justify-content: center; font-size: 10.5px; font-weight: 700; color: #FFB703; border-color: rgba(255,107,0,0.4);">
-              Mở Bộ Quản Lý Trường Quay Chi Tiết ➔
-            </button>
+        <!-- VIEW: TRƯỜNG QUAY (STUDIO THEMES) -->
+        <div class="capcut-media-view" id="viewCapcutTheme" style="display: none;">
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
+            <span style="font-size: 11px; font-weight: 800; color: #FFB703;">🏛️ Kho Bối Cảnh Trường Quay 3D</span>
+            <span style="font-size: 9px; color: #94A3B8;">Bấm để đổi ngay</span>
           </div>
-        </div>
 
-        <!-- VIEW 5: HIỆU ỨNG (CAMERA 3D) -->
-        <div class="capcut-media-view" id="viewCapcutFx" style="display: none;">
-      <div class="section-container" id="cardCamMotion" data-category="fx">
-        <div class="section-header-row" data-target="bodyCamMotion">
-          <span class="section-header-title">
-            <span class="collapse-icon">▶</span> 🎥 Chuyển Động 3D & Ánh Sáng
-          </span>
-          <button type="button" class="btn-toggle-section" data-target="bodyCamMotion">
-            <span class="toggle-text">Mở rộng</span>
-          </button>
-        </div>
+          <!-- Studio Theme Visual Cards Grid -->
+          <div class="capcut-theme-grid" id="capcutThemeVisualGrid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px;">
+            <!-- Theme 1: Talkshow Solo -->
+            <div class="capcut-theme-card active" data-studiotheme="talk11_talkshow" style="background: #2a3042; border: 1.5px solid #FF7700; border-radius: 7px; padding: 6px; cursor: pointer; transition: all 0.2s ease;">
+              <div style="aspect-ratio: 16/9; background: #141722; border-radius: 4px; overflow: hidden; margin-bottom: 4px; position: relative;">
+                <img src="03_ASSETS/Studio_Backgrounds/studio_talk11_talkshow_solo.jpg" alt="Talkshow Solo" style="width: 100%; height: 100%; object-fit: cover;">
+                <span class="theme-card-badge" data-original-text="Đang Dùng" style="position: absolute; top: 3px; left: 3px; background: #FF7700; color: white; font-size: 7.5px; font-weight: 900; padding: 1px 4px; border-radius: 2px;">Đang Dùng</span>
+              </div>
+              <div style="font-size: 10px; font-weight: 800; color: #FFD166;">🎙️ Talkshow Solo</div>
+              <div style="font-size: 8.5px; color: #CBD5E1; line-height: 1.2;">Bàn BTV Neon Cam, mic podcast</div>
+            </div>
 
-        <div class="section-collapsible-body collapsed" id="bodyCamMotion">
-          <!-- CAMERA ANGLE PRESETS -->
-          <div style="background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(255, 107, 0, 0.25); border-radius: 6px; padding: 6px 8px; margin-bottom: 6px;">
-            <div style="font-size: 10px; font-weight: 700; color: #FFB703; margin-bottom: 4px;">🎬 Góc Quay Camera 3D:</div>
-            <div class="cam-angle-pills" id="camAnglePills">
-              <button type="button" class="btn-cam-pill active" data-cam="drift">Lia Tự Nhiên</button>
-              <button type="button" class="btn-cam-pill" data-cam="wide">Toàn Cảnh</button>
-              <button type="button" class="btn-cam-pill" data-cam="tv_focus">Tập Trung TV</button>
-              <button type="button" class="btn-cam-pill" data-cam="dutch_tilt">Nghiêng 3D</button>
-              <button type="button" class="btn-cam-pill" data-cam="static">Tĩnh 100%</button>
+            <!-- Theme 2: Google Meet -->
+            <div class="capcut-theme-card" data-studiotheme="talk11_classroom" style="background: #252a38; border: 1px solid rgba(255,255,255,0.16); border-radius: 7px; padding: 6px; cursor: pointer; transition: all 0.2s ease;">
+              <div style="aspect-ratio: 16/9; background: #141722; border-radius: 4px; overflow: hidden; margin-bottom: 4px; position: relative;">
+                <img src="03_ASSETS/Studio_Backgrounds/studio_talk11_google_meet.jpg" alt="Google Meet" style="width: 100%; height: 100%; object-fit: cover;">
+                <span class="theme-card-badge" data-original-text="Lớp Học" style="position: absolute; top: 3px; left: 3px; background: #38BDF8; color: #000; font-size: 7.5px; font-weight: 900; padding: 1px 4px; border-radius: 2px;">Lớp Học</span>
+              </div>
+              <div style="font-size: 10px; font-weight: 800; color: #FFFFFF;">🏫 Google Meet</div>
+              <div style="font-size: 8.5px; color: #CBD5E1; line-height: 1.2;">Chiếu bài giảng 16:9 + webcam</div>
+            </div>
+
+            <!-- Theme 3: Livestream -->
+            <div class="capcut-theme-card" data-studiotheme="talk11_livestream" style="background: #252a38; border: 1px solid rgba(255,255,255,0.16); border-radius: 7px; padding: 6px; cursor: pointer; transition: all 0.2s ease;">
+              <div style="aspect-ratio: 16/9; background: #141722; border-radius: 4px; overflow: hidden; margin-bottom: 4px; position: relative;">
+                <img src="03_ASSETS/Studio_Backgrounds/studio_talk11_livestream_overlay.jpg" alt="Livestream" style="width: 100%; height: 100%; object-fit: cover;">
+                <span class="theme-card-badge" data-original-text="● Live" style="position: absolute; top: 3px; left: 3px; background: #EF4444; color: white; font-size: 7.5px; font-weight: 900; padding: 1px 4px; border-radius: 2px;">● Live</span>
+              </div>
+              <div style="font-size: 10px; font-weight: 800; color: #FFFFFF;">📹 Livestream 3D</div>
+              <div style="font-size: 8.5px; color: #CBD5E1; line-height: 1.2;">Bản tin trực tiếp tương tác</div>
+            </div>
+
+            <!-- Theme 4: Thời Sự Trực Diện -->
+            <div class="capcut-theme-card" data-studiotheme="white_orange_anchor" style="background: #252a38; border: 1px solid rgba(255,255,255,0.16); border-radius: 7px; padding: 6px; cursor: pointer; transition: all 0.2s ease;">
+              <div style="aspect-ratio: 16/9; background: #141722; border-radius: 4px; overflow: hidden; margin-bottom: 4px; position: relative;">
+                <img src="03_ASSETS/Studio_Backgrounds/studio_news_anchor_white_orange.jpg" alt="Thời sự VTV" style="width: 100%; height: 100%; object-fit: cover;">
+                <span class="theme-card-badge" data-original-text="Đài VTV" style="position: absolute; top: 3px; left: 3px; background: #3B82F6; color: white; font-size: 7.5px; font-weight: 900; padding: 1px 4px; border-radius: 2px;">Đài VTV</span>
+              </div>
+              <div style="font-size: 10px; font-weight: 800; color: #FFFFFF;">🏛️ Thời Sự Trực Diện</div>
+              <div style="font-size: 8.5px; color: #CBD5E1; line-height: 1.2;">Bàn BTV bên trái, TV bên phải</div>
+            </div>
+
+            <!-- Theme 5: Cyber Neon 3D -->
+            <div class="capcut-theme-card" data-studiotheme="cyber_neon" style="background: #252a38; border: 1px solid rgba(255,255,255,0.16); border-radius: 7px; padding: 6px; cursor: pointer; transition: all 0.2s ease; grid-column: span 2;">
+              <div style="display: flex; gap: 8px; align-items: center;">
+                <div style="width: 70px; height: 38px; background: #141722; border-radius: 4px; overflow: hidden; flex-shrink: 0; position: relative;">
+                  <img src="03_ASSETS/Studio_Backgrounds/studio_cyber_neon.jpg" alt="Hầm Neon" style="width: 100%; height: 100%; object-fit: cover; filter: hue-rotate(95deg);">
+                  <span class="theme-card-badge" data-original-text="Neon" style="position: absolute; top: 2px; left: 2px; background: #8B5CF6; color: white; font-size: 7px; font-weight: 900; padding: 1px 3px; border-radius: 2px;">Neon</span>
+                </div>
+                <div style="flex: 1;">
+                  <div style="font-size: 10.5px; font-weight: 800; color: #C084FC;">🚀 Hầm Neon Cyber 3D</div>
+                  <div style="font-size: 8.5px; color: #CBD5E1; line-height: 1.2;">Hành lang đèn LED chuyển động, công nghệ tương lai</div>
+                </div>
+              </div>
             </div>
           </div>
-          <!-- Hạt sương nhỏ bay lên & Đèn LED di chuyển/nháy -->
-          <!-- Hạt sương và đèn LED đã được tinh giản -->
-          <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 10.5px;">
-            <span>🎥 Lia máy:</span>
-            <input type="range" class="range-slider" id="sliderCamDrift" min="0" max="200" step="5" value="100">
-            <span id="valCamDrift" style="font-family: monospace; font-size: 10px;">100%</span>
-          </div>
-          <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 10.5px; margin-top: 3px;">
-            <span>🖼️ Chuyển động TV:</span>
-            <input type="range" class="range-slider" id="sliderTvMotion" min="0" max="200" step="5" value="100">
-            <span id="valTvMotion" style="font-family: monospace; font-size: 10px;">100%</span>
+
+          <!-- Nạp ảnh nền riêng -->
+          <div style="background: rgba(38, 44, 60, 0.85); border: 1px solid rgba(56, 189, 248, 0.3); border-radius: 7px; padding: 7px; margin-top: 4px;">
+            <div style="display: flex; align-items: center; justify-content: space-between;">
+              <span style="font-size: 9.5px; font-weight: 700; color: #38BDF8;">🖼️ Nạp ảnh nền riêng từ máy:</span>
+              <label class="btn btn-secondary" style="padding: 2px 7px; font-size: 9px; color: #38BDF8; border-color: rgba(56,189,248,0.4); cursor: pointer; margin-bottom: 0;">
+                ➕ Tải File Ảnh
+                <input type="file" id="inputCustomStudioBgFileLeft" accept="image/*" style="display: none;">
+              </label>
+            </div>
           </div>
         </div>
-      </div>
 
-    </div>
+        <!-- VIEW 5: HIỆU ỨNG (CINEMATIC FX, FILM GRAIN & REFRAME) -->
+        <div class="capcut-media-view" id="viewCapcutFx" style="display: none;">
+          <div style="display: flex; flex-direction: column; gap: 7px;">
+            <!-- 1. HẠT PHIM ĐIỆN ẢNH (HMCAPCUTAUTO FILM GRAIN PRORES 4444) -->
+            <div style="background: rgba(38, 44, 60, 0.85); border: 1.5px solid rgba(255, 107, 0, 0.35); border-radius: 7px; padding: 7px 9px; display: flex; flex-direction: column; gap: 5px;">
+              <div style="display: flex; align-items: center; justify-content: space-between;">
+                <span style="font-size: 10px; font-weight: 800; color: #FFB703; display: flex; align-items: center; gap: 4px;">
+                  <span>🎞️</span> <span>Hạt Phim Điện Ảnh (HMcapcutauto):</span>
+                </span>
+                <span style="font-size: 8px; background: rgba(255,107,0,0.2); color: #FFB703; padding: 1px 4px; border-radius: 3px; border: 1px solid #FF6B00;">ProRes 4444</span>
+              </div>
+              <label style="cursor: pointer; display: flex; align-items: center; gap: 6px; font-size: 9px; font-weight: 700; color: #CBD5E1; margin: 0;">
+                <input type="checkbox" id="chkFxFilmGrain" checked style="accent-color: #FF6B00; width: 13px; height: 13px;">
+                <span>Phủ lớp Film Grain 35mm khử bết hình</span>
+              </label>
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 9px; color: #94A3B8;">
+                <span>Độ đậm hạt phim:</span>
+                <div style="display: flex; align-items: center; gap: 4px; flex: 1; max-width: 160px;">
+                  <input type="range" class="range-slider" id="sliderFxFilmGrainOpacity" min="10" max="100" value="40" step="5" style="accent-color: #FF6B00; flex: 1;">
+                  <span id="valFxFilmGrainOpacity" style="font-family: monospace; font-size: 9px; color: #FFB703; min-width: 28px; text-align: right;">40%</span>
+                </div>
+              </div>
+            </div>
 
+            <!-- 2. THU PHÓNG ĐIỆN ẢNH KEN BURNS (HMCAPCUTAUTO ZOOM) -->
+            <div style="background: rgba(38, 44, 60, 0.85); border: 1px solid rgba(56, 189, 248, 0.3); border-radius: 7px; padding: 6px 8px; display: flex; flex-direction: column; gap: 4px;">
+              <div style="display: flex; align-items: center; justify-content: space-between;">
+                <span style="font-size: 10px; font-weight: 800; color: #38BDF8; display: flex; align-items: center; gap: 4px;">
+                  <span>🔍</span> <span>Ken Burns Zoom Chậm:</span>
+                </span>
+                <span style="font-size: 8px; color: #94A3B8;">HMcapcutauto</span>
+              </div>
+              <label style="cursor: pointer; display: flex; align-items: center; gap: 6px; font-size: 9px; font-weight: 700; color: #CBD5E1; margin: 0;">
+                <input type="checkbox" id="chkFxKenBurns" checked style="accent-color: #38BDF8; width: 13px; height: 13px;">
+                <span>Thu phóng chậm tự động cho ảnh tĩnh & TV</span>
+              </label>
+            </div>
 
+            <!-- 3. TÁI ĐỊNH DẠNG 9:16 THÔNG MINH (HAIZFLOW SMART REFRAMING) -->
+            <div style="background: rgba(38, 44, 60, 0.85); border: 1.5px solid rgba(0, 229, 212, 0.35); border-radius: 7px; padding: 7px 9px; display: flex; flex-direction: column; gap: 5px;">
+              <div style="display: flex; align-items: center; justify-content: space-between;">
+                <span style="font-size: 10px; font-weight: 800; color: #00E5D4; display: flex; align-items: center; gap: 4px;">
+                  <span>📱</span> <span>Tái Định Dạng 9:16 (HaizFlow):</span>
+                </span>
+                <span style="font-size: 8px; background: rgba(0,229,212,0.15); color: #00E5D4; padding: 1px 4px; border-radius: 3px;">Reels & TikTok</span>
+              </div>
+              <div style="font-size: 8.5px; color: #94A3B8;">Chuyển đổi video 16:9 sang 9:16 không méo hình:</div>
+              <div style="display: flex; gap: 4px;">
+                <button type="button" class="btn btn-secondary" id="btnFxBlurBg916" style="flex: 1; padding: 3px 5px; font-size: 8.5px; font-weight: 800; color: #38BDF8; border-color: rgba(56, 189, 248, 0.4); background: rgba(56, 189, 248, 0.1);" title="Giữ 16:9 ở giữa khung 1080x1920, lấp 2 đầu bằng nền video làm mờ">
+                  ✨ Nền Mờ (Blur BG)
+                </button>
+                <button type="button" class="btn btn-secondary" id="btnFxCrop916" style="flex: 1; padding: 3px 5px; font-size: 8.5px; font-weight: 800; color: #F59E0B; border-color: rgba(245, 158, 11, 0.4); background: rgba(245, 158, 11, 0.1);" title="Phóng to đầy khung 1080x1920">
+                  ✂️ Phóng Đầy (Crop)
+                </button>
+              </div>
+            </div>
+
+            <!-- 4. CHUYỂN CẢNH ĐA RÃNH CONCAT (XFADE) -->
+            <div style="background: rgba(38, 44, 60, 0.85); border: 1px solid rgba(167, 139, 250, 0.3); border-radius: 7px; padding: 6px 8px; display: flex; flex-direction: column; gap: 4px;">
+              <div style="display: flex; align-items: center; justify-content: space-between;">
+                <span style="font-size: 10px; font-weight: 800; color: #A78BFA; display: flex; align-items: center; gap: 4px;">
+                  <span>⚡</span> <span>Chuyển Cảnh Đa Rãnh (Concat):</span>
+                </span>
+                <span style="font-size: 8px; color: #C084FC;">xfade FFmpeg</span>
+              </div>
+              <div style="display: flex; gap: 4px; align-items: center;">
+                <select id="selectFxConcatTransition" class="form-control" style="font-size: 8.5px; font-weight: 700; color: #A78BFA; background: #0F172A; padding: 2px 5px; flex: 1; border: 1px solid rgba(167,139,250,0.4); border-radius: 4px;">
+                  <option value="fade" selected>🎬 Mờ Chồng (Crossfade)</option>
+                  <option value="dissolve">✨ Hòa Tan (Dissolve)</option>
+                  <option value="slideleft">⬅️ Trượt Sang Trái (Slide Left)</option>
+                  <option value="wipeleft">🧹 Quét Khung Hình (Wipe Left)</option>
+                  <option value="zoom_flash">⚡ Chớp Sáng & Phóng To (Flash)</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- 5. CHUYỂN ĐỘNG 3D CAMERA & LIA MÁY -->
+            <div class="section-container" id="cardCamMotion" data-category="fx">
+              <div class="section-header-row" data-target="bodyCamMotion">
+                <span class="section-header-title">
+                  <span class="collapse-icon">▶</span> 🎥 Góc Quay Camera 3D & Lia Máy
+                </span>
+                <button type="button" class="btn-toggle-section" data-target="bodyCamMotion">
+                  <span class="toggle-text">Mở rộng</span>
+                </button>
+              </div>
+              <div class="section-collapsible-body collapsed" id="bodyCamMotion">
+                <div style="background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(255, 107, 0, 0.35); border-radius: 6px; padding: 6px 8px; margin-bottom: 6px; display: flex; align-items: center; justify-content: space-between;">
+                  <span style="font-size: 10px; font-weight: 800; color: #FFB703;">Hiệu Ứng Chuyển Động 3D:</span>
+                  <label style="cursor: pointer; display: flex; align-items: center; gap: 5px; margin: 0; font-size: 9.5px; font-weight: 700; color: #CBD5E1;">
+                    <input type="checkbox" id="chkEnable3DMotion" style="width: 15px; height: 15px; accent-color: #FF6B00; cursor: pointer;">
+                    <span id="lblEnable3DMotionText">TĨNH (ĐỨNG IM)</span>
+                  </label>
+                </div>
+                <div style="background: rgba(38, 44, 60, 0.85); border: 1px solid rgba(255, 107, 0, 0.25); border-radius: 6px; padding: 5px 7px; margin-bottom: 5px;">
+                  <div style="font-size: 9.5px; font-weight: 700; color: #FFB703; margin-bottom: 4px;">🎬 Góc Quay Camera 3D:</div>
+                  <div class="cam-angle-pills" id="camAnglePills">
+                    <button type="button" class="btn-cam-pill" data-cam="drift">Lia Tự Nhiên</button>
+                    <button type="button" class="btn-cam-pill" data-cam="wide">Toàn Cảnh</button>
+                    <button type="button" class="btn-cam-pill" data-cam="tv_focus">Tập Trung TV</button>
+                    <button type="button" class="btn-cam-pill" data-cam="dutch_tilt">Nghiêng 3D</button>
+                    <button type="button" class="btn-cam-pill active" data-cam="static">Tĩnh 100% (Đứng Im)</button>
+                  </div>
+                </div>
+                <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 9.5px;">
+                  <span>🎥 Lia máy:</span>
+                  <input type="range" class="range-slider" id="sliderCamDrift" min="0" max="200" step="5" value="0">
+                  <span id="valCamDrift" style="font-family: monospace; font-size: 9px;">0%</span>
+                </div>
+                <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 9.5px; margin-top: 3px;">
+                  <span>🖼️ Chuyển động TV:</span>
+                  <input type="range" class="range-slider" id="sliderTvMotion" min="0" max="200" step="5" value="0">
+                  <span id="valTvMotion" style="font-family: monospace; font-size: 9px;">0%</span>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
 
-        <!-- VIEW 6: 3 BƯỚC NHANH (QUICK WIZARD) -->
-        <div class="capcut-media-view" id="viewCapcutWizard" style="display: none;">
+    <!-- VIEW 1 (DEFAULT ACTIVE): 3 BƯỚC NHANH (QUICK WIZARD) -->
+    <div class="capcut-media-view" id="viewCapcutWizard" style="display: block;">
       <div class="card-box quick-wizard-card" id="quickWizardCard" style="border: 2px solid #FF6B00; background: linear-gradient(180deg, rgba(20, 26, 48, 0.96) 0%, rgba(10, 14, 28, 0.98) 100%); box-shadow: 0 4px 20px rgba(255, 107, 0, 0.25); border-radius: 10px; padding: 9px; margin-bottom: 8px;">
         <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 7px; padding-bottom: 6px; border-bottom: 1px solid rgba(255, 107, 0, 0.3);">
           <div style="display: flex; align-items: center; gap: 6px;">
             <span style="font-size: 16px;">🎙️</span>
             <div>
               <div style="font-size: 11px; font-weight: 900; color: #FFB703; letter-spacing: 0.3px;">3 BƯỚC LÀM BẢN TIN THỜI SỰ CHO BÉ</div>
-              <div style="font-size: 9px; color: #94A3B8;">Tự động căn chỉnh & xuất video chuẩn truyền hình Talk11</div>
-            </div>
+                          </div>
           </div>
           <span style="font-size: 9px; font-weight: 800; background: rgba(255,107,0,0.2); color: #FFB703; border: 1px solid #FF6B00; padding: 2px 6px; border-radius: 10px;">Dễ Dùng</span>
         </div>
 
         <!-- BƯỚC 1: THÔNG TIN BÉ -->
-        <div class="wizard-step-box" style="background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 7px; padding: 6px 8px; margin-bottom: 6px;">
+        <div class="wizard-step-box" style="background: rgba(38, 44, 60, 0.85); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 7px; padding: 6px 8px; margin-bottom: 6px;">
           <div style="display: flex; align-items: center; gap: 5px; font-size: 10px; font-weight: 800; color: #38BDF8; margin-bottom: 5px;">
             <span style="background: #38BDF8; color: #000; border-radius: 50%; width: 15px; height: 15px; display: inline-flex; align-items: center; justify-content: center; font-size: 9px; font-weight: 900;">1</span>
             <span>TÊN HỌC VIÊN & CHỨC DANH:</span>
           </div>
+          <!-- ĐỊNH DẠNG KHUNG HÌNH PHÁT SÓNG (16:9 VS 9:16) -->
+          <div style="display: flex; gap: 4px; margin-bottom: 5px;">
+            <button type="button" class="btn-wiz-aspect active" id="btnWizAspect16x9" data-aspect="16:9" style="flex: 1; padding: 4px 6px; font-size: 9px; font-weight: 800; border-radius: 5px; border: 1.5px solid #38BDF8; background: rgba(56,189,248,0.22); color: #38BDF8; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 4px;" title="Khung hình 16:9 Ngang phát Tivi, YouTube, Facebook">
+              <span>📺 16:9 Bản Tin Truyền Hình</span>
+            </button>
+            <button type="button" class="btn-wiz-aspect" id="btnWizAspect9x16" data-aspect="9:16" style="flex: 1; padding: 4px 6px; font-size: 9px; font-weight: 700; border-radius: 5px; border: 1px solid rgba(255,255,255,0.15); background: rgba(15,23,42,0.65); color: #94A3B8; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 4px;" title="Khung hình 9:16 Dọc phát TikTok, Facebook Reels, Shorts">
+              <span>📱 9:16 Talk11 Student News</span>
+            </button>
+          </div>
           <div style="display: flex; gap: 4px; margin-bottom: 4px;">
             <input type="text" id="wizStudentName" class="form-control" placeholder="Tên bé (VD: MINH THÀNH)..." value="MINH THÀNH" style="font-size: 10.5px; font-weight: 800; color: #FFB703; flex: 1.2; text-transform: uppercase;">
             <select id="wizStudentTitle" class="form-control" style="font-size: 9.5px; font-weight: 700; color: #CBD5E1; flex: 1; background: #0A1124;">
-              <option value="PHÓNG VIÊN NHÍ TALK11" selected>🎙️ Phóng Viên Nhí</option>
+              <option value="BIÊN TẬP VIÊN NHÍ TALK11" selected>🎙️ Biên Tập Viên Nhí</option>
               <option value="BTV NHÍ TALK11">🌟 BTV Nhí Talk11</option>
               <option value="TALK11 JUNIOR MC">🇬🇧 Talk11 Junior MC</option>
               <option value="HỌC VIÊN XUẤT SẮC">⭐ Học Viên Xuất Sắc</option>
             </select>
           </div>
-          <input type="text" id="wizVideoTopic" class="form-control" placeholder="Chủ đề bài nói của bé..." value="BẢN TIN ĐẶC BIỆT: HÀNH TRÌNH VỀ QUÁ KHỨ" style="font-size: 9.5px; font-weight: 700; color: #E2E8F0; margin-bottom: 4px;">
+          <div style="display: flex; gap: 4px; margin-bottom: 4px;">
+            <input type="text" id="wizVideoTopic" class="form-control" placeholder="Chủ đề (VD: BẢN TIN ĐẶC BIỆT)..." value="BẢN TIN ĐẶC BIỆT" style="font-size: 9.5px; font-weight: 700; color: #FFB703; flex: 1;">
+            <input type="text" id="wizVideoTitle" class="form-control" placeholder="Tiêu đề video ở chân TV..." value="HÀNH TRÌNH VỀ QUÁ KHỨ – DI SẢN CHO TƯƠNG LAI" style="font-size: 9.5px; font-weight: 700; color: #E2E8F0; flex: 1.6;">
+          </div>
           <div style="display: flex; align-items: center; justify-content: space-between; gap: 4px;">
             <span style="font-size: 9px; color: #94A3B8; font-weight: 700;">🔤 Phông chữ bản tin:</span>
             <select id="wizSelectFont" class="form-control" style="font-size: 9px; font-weight: 700; color: #FFB703; background: #0A1124; padding: 2px 5px; flex: 1; max-width: 175px;">
@@ -474,7 +841,7 @@
         </div>
 
         <!-- BƯỚC 2: TẢI VIDEO & CHỌN KIỂU NỀN -->
-        <div class="wizard-step-box" style="background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 7px; padding: 6px 8px; margin-bottom: 6px;">
+        <div class="wizard-step-box" style="background: rgba(38, 44, 60, 0.85); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 7px; padding: 6px 8px; margin-bottom: 6px;">
           <div style="display: flex; align-items: center; justify-content: space-between; font-size: 10px; font-weight: 800; color: #34D399; margin-bottom: 5px;">
             <div style="display: flex; align-items: center; gap: 5px;">
               <span style="background: #10B981; color: #000; border-radius: 50%; width: 15px; height: 15px; display: inline-flex; align-items: center; justify-content: center; font-size: 9px; font-weight: 900;">2</span>
@@ -489,21 +856,115 @@
             <input type="file" id="inputWizStudentVideo" accept="video/*" style="display: none;">
           </label>
 
+          <!-- BẢNG BỘ 7 KỸ NĂNG TỰ ĐỘNG HÓA AI (7-SKILL AUTO ENGINE STATUS) -->
+          <div id="boxWiz7SkillsStatus" style="background: linear-gradient(135deg, rgba(16, 185, 129, 0.15), rgba(56, 189, 248, 0.12)); border: 1.5px solid rgba(16, 185, 129, 0.4); border-radius: 7px; padding: 6px 8px; margin-bottom: 6px;">
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; border-bottom: 1px solid rgba(255, 255, 255, 0.08); padding-bottom: 3px;">
+              <div style="display: flex; align-items: center; gap: 5px;">
+                <span style="font-size: 13px;">⚡</span>
+                <span style="font-size: 9.5px; font-weight: 800; color: #34D399; letter-spacing: 0.2px;">BỘ 7 KỸ NĂNG AI TỰ ĐỘNG TỐI ƯU KHI NẠP VIDEO</span>
+              </div>
+              <span id="badgeWiz7SkillsActive" style="font-size: 8px; font-weight: 800; color: #34D399; background: rgba(16,185,129,0.25); border: 1px solid #10B981; padding: 1px 6px; border-radius: 10px;">AUTO ACTIVE</span>
+            </div>
+            
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 3px 6px; font-size: 8.5px;">
+              <div id="wizSkillItemMatte" style="display: flex; align-items: center; gap: 4px; color: #A7F3D0;">
+                <span>🤖</span> <span style="font-weight: 700;">Tách Người AI:</span> <span id="lblWizSkillMatte" style="color: #34D399; font-weight: 800;">Khóa áo & tóc tơ</span>
+              </div>
+              <div id="wizSkillItemWhitening" style="display: flex; align-items: center; gap: 4px; color: #BAE6FD;">
+                <span>✨</span> <span style="font-weight: 700;">Sáng Da & Nét 4K:</span> <span id="lblWizSkillWhitening" style="color: #38BDF8; font-weight: 800;">Tự đo luma phòng</span>
+              </div>
+              <div id="wizSkillItemMakeup" style="display: flex; align-items: center; gap: 4px; color: #FBCFE8;">
+                <span>🌸</span> <span style="font-weight: 700;">Mịn Da & Má Hồng:</span> <span id="lblWizSkillMakeup" style="color: #F472B6; font-weight: 800;">Tông studio tự nhiên</span>
+              </div>
+              <div id="wizSkillItemSilence" style="display: flex; align-items: center; gap: 4px; color: #FDE68A;">
+                <span>⚡</span> <span style="font-weight: 700;">Cắt Khoảng Lặng:</span> <span id="lblWizSkillSilence" style="color: #FBBF24; font-weight: 800;">Nối khít bài nói</span>
+              </div>
+              <div id="wizSkillItemVoice" style="display: flex; align-items: center; gap: 4px; color: #99F6E4;">
+                <span>🎙️</span> <span style="font-weight: 700;">Lọc Ồn & Trong Lời:</span> <span id="lblWizSkillVoice" style="color: #2DD4BF; font-weight: 800;">Tách lời & hạ nhạc (-14dB)</span>
+              </div>
+              <div id="wizSkillItemSubs" style="display: flex; align-items: center; gap: 4px; color: #FED7AA;">
+                <span>🔤</span> <span style="font-weight: 700;">Phụ Đề AI:</span> <span id="lblWizSkillSubs" style="color: #FB923C; font-weight: 800;">Chuẩn ngữ pháp & nhịp</span>
+              </div>
+            </div>
+            
+            <div id="wizSkillItemDirector" style="margin-top: 4px; padding-top: 3px; border-top: 1px dashed rgba(255,255,255,0.08); font-size: 8px; color: #CBD5E1; display: flex; align-items: center; justify-content: space-between;">
+              <span style="display: flex; align-items: center; gap: 4px;"><span>📺</span> <b>Đạo Diễn Slide TV:</b> Khớp trọn bài nói, không bao giờ để TV bị đen</span>
+              <span id="lblWizSkillDirector" style="color: #34D399; font-weight: 800;">100% Phủ Kín</span>
+            </div>
+          </div>
+
+
           <!-- Tùy chọn kiểu nền quay ở nhà (AI Tách Người vs Phông Xanh vs Tự Chọn vs Giữ Nền) -->
-          <div class="talk11-help-title" id="lblWizBgModeTitle" data-tooltip="🤖 AI Tách Người: Tự động nhận diện & giữ trọn cơ thể, khuôn mặt bé; xóa sạch 100% nền phòng đằng sau không cần phông xanh!" style="font-size: 9px; color: #94A3B8; margin-bottom: 3px; font-weight: 700;">Tách nền BTV nhí (Không cần phông xanh):</div>
+          <div style="font-size: 9px; color: #CBD5E1; margin-bottom: 3px; font-weight: 700;">Tách nền BTV nhí:</div>
           <div style="display: flex; gap: 4px; flex-wrap: wrap;" id="wizBgModePills">
             <button type="button" class="btn-wiz-bg-mode active" id="btnWizBgAi" data-bgmode="ai_auto" style="flex: 1.2; padding: 4px 5px; font-size: 8.5px; font-weight: 800; border-radius: 5px; border: 1.5px solid #10B981; background: rgba(16,185,129,0.25); color: #34D399; cursor: pointer;">
               🤖 AI Tách Người
             </button>
-            <button type="button" class="btn-wiz-bg-mode" id="btnWizBgGreen" data-bgmode="green" style="flex: 1; padding: 4px 5px; font-size: 8.5px; font-weight: 700; border-radius: 5px; border: 1px solid rgba(255,255,255,0.15); background: rgba(15,23,42,0.8); color: #94A3B8; cursor: pointer;">
+            <button type="button" class="btn-wiz-bg-mode" id="btnWizBgGreen" data-bgmode="green" style="flex: 1; padding: 4px 5px; font-size: 8.5px; font-weight: 700; border-radius: 5px; border: 1px solid rgba(255,255,255,0.15); background: rgba(38, 44, 60, 0.85); color: #94A3B8; cursor: pointer;">
               🟢 Phông Xanh
             </button>
-            <button type="button" class="btn-wiz-bg-mode" id="btnWizBgCustom" data-bgmode="custom" style="flex: 1.1; padding: 4px 5px; font-size: 8.5px; font-weight: 700; border-radius: 5px; border: 1px solid rgba(255,255,255,0.15); background: rgba(15,23,42,0.8); color: #94A3B8; cursor: pointer;" title="Tách nền thủ công tự chọn: Click hút màu bất kỳ trên nền video">
+            <button type="button" class="btn-wiz-bg-mode" id="btnWizBgCustom" data-bgmode="custom" style="flex: 1.1; padding: 4px 5px; font-size: 8.5px; font-weight: 700; border-radius: 5px; border: 1px solid rgba(255,255,255,0.15); background: rgba(38, 44, 60, 0.85); color: #94A3B8; cursor: pointer;" title="Tách nền thủ công tự chọn: Click hút màu bất kỳ trên nền video">
               🎯 Tự Chọn (Hút Màu)
             </button>
-            <button type="button" class="btn-wiz-bg-mode" id="btnWizBgRoom" data-bgmode="room" style="flex: 0.9; padding: 4px 5px; font-size: 8.5px; font-weight: 700; border-radius: 5px; border: 1px solid rgba(255,255,255,0.15); background: rgba(15,23,42,0.8); color: #94A3B8; cursor: pointer;">
+            <button type="button" class="btn-wiz-bg-mode" id="btnWizBgRoom" data-bgmode="room" style="flex: 0.9; padding: 4px 5px; font-size: 8.5px; font-weight: 700; border-radius: 5px; border: 1px solid rgba(255,255,255,0.15); background: rgba(38, 44, 60, 0.85); color: #94A3B8; cursor: pointer;">
               🏠 Giữ Phòng
             </button>
+          </div>
+
+          <!-- NÚT BẬT / TẮT TINH CHỈNH NÂNG CAO -->
+          <button type="button" id="btnToggleWizAdvancedSettings" class="btn btn-secondary" style="width: 100%; margin-top: 5px; padding: 4px 6px; font-size: 8.5px; font-weight: 700; color: #94A3B8; border: 1px dashed rgba(255,255,255,0.2); justify-content: center; background: rgba(15,23,42,0.5); cursor: pointer; display: flex; align-items: center; gap: 4px;">
+            <span id="iconWizAdvancedToggle">⚙️</span>
+            <span id="textWizAdvancedToggle">Mở Tinh Chỉnh Nâng Cao</span>
+          </button>
+
+          <div id="boxWizAdvancedSettings" style="display: none; flex-direction: column; gap: 5px; margin-top: 5px;">
+          <!-- BỘ TÁCH NỀN VIDEO TỪNG FRAME CHUẨN CHATGPT (U2NET & BIREFNET PRO) -->
+          <div style="margin-top: 6px; background: linear-gradient(135deg, rgba(16, 185, 129, 0.18), rgba(6, 182, 212, 0.18)); border: 1.5px solid rgba(16, 185, 129, 0.45); border-radius: 8px; padding: 7px 9px; display: flex; flex-direction: column; gap: 6px;">
+            <div style="display: flex; align-items: center; justify-content: space-between;">
+              <div style="display: flex; align-items: center; gap: 5px;">
+                <span style="font-size: 14px;">👑</span>
+                <div>
+                  <div style="font-size: 10px; font-weight: 800; color: #34D399;">TÁCH NỀN TOÀN BỘ VIDEO BẰNG AI CHATGPT</div>
+                  
+                </div>
+              </div>
+              <span style="font-size: 8px; font-weight: 800; color: #00E5D4; background: rgba(0,229,212,0.15); border: 1px solid rgba(0,229,212,0.4); padding: 1px 5px; border-radius: 3px;">Deep Frame Matting</span>
+            </div>
+            <div style="display: flex; gap: 4px; align-items: center;">
+              <select id="selectWizAiMatteModel" class="form-control" style="flex: 1.1; padding: 3px 4px; font-size: 8.5px; height: 24px; background: #1E293B; border-color: rgba(52,211,153,0.4); color: #E2E8F0;">
+                <option value="ultra" selected>👑 BiRefNet Điện Ảnh (Tóc Tơ Vi Mô - Đỉnh Cao)</option>
+                <option value="fast">⚡ U2-Net Siêu Tốc (0.3s/frame)</option>
+              </select>
+              <select id="selectWizAiMatteFormat" class="form-control" style="flex: 1; padding: 3px 4px; font-size: 8.5px; height: 24px; background: #1E293B; border-color: rgba(52,211,153,0.4); color: #E2E8F0;">
+                <option value="webm_alpha">🎬 WebM Trong Suốt (Trình duyệt)</option>
+                <option value="green_screen">🟩 MP4 Phông Xanh (CapCut PC)</option>
+              </select>
+            </div>
+            <div style="display: flex; gap: 4px;">
+              <button type="button" id="btnWizFullVideoMatte" class="btn btn-primary" style="flex: 1.3; padding: 5px 8px; font-size: 9.5px; font-weight: 800; background: linear-gradient(135deg, #10B981, #06B6D4); border: none; color: #041019; cursor: pointer; border-radius: 5px;" title="Tách nền toàn bộ video theo từng frame độc lập">
+                🚀 Tách Nền Toàn Bộ Video (AI ChatGPT)
+              </button>
+              <button type="button" id="btnWizChatGptMatte" class="btn btn-secondary" style="flex: 0.8; padding: 4px 6px; font-size: 8.5px; font-weight: 700; color: #00E5D4; border-color: rgba(0,229,212,0.4); background: rgba(0,229,212,0.1); cursor: pointer;" title="Chụp 1 frame hiện tại để xem trước">
+                ✨ Tách 1 Frame
+              </button>
+              <button type="button" id="btnWizDownloadCutoutPNG" class="btn btn-secondary" style="flex: 0.8; padding: 4px 6px; font-size: 8.5px; font-weight: 700; color: #34D399; border-color: rgba(52,211,153,0.4); background: rgba(52,211,153,0.1); cursor: pointer;" title="Tải ảnh PNG đã tách nền trong suốt">
+                📥 Tải PNG Alpha
+              </button>
+            </div>
+            <!-- Live Progress Bar -->
+            <div id="boxWizVideoMatteProgress" style="display: none; background: rgba(15, 23, 42, 0.9); border: 1px solid rgba(16, 185, 129, 0.4); border-radius: 5px; padding: 5px 7px;">
+              <div style="display: flex; justify-content: space-between; font-size: 8.5px; color: #34D399; font-weight: 700; margin-bottom: 3px;">
+                <span id="lblWizMatteStatusText">⏳ Đang xử lý...</span>
+                <span id="lblWizMattePercentText">0%</span>
+              </div>
+              <div style="width: 100%; height: 5px; background: rgba(255,255,255,0.1); border-radius: 3px; overflow: hidden;">
+                <div id="barWizMatteProgress" style="width: 0%; height: 100%; background: linear-gradient(90deg, #10B981, #00E5D4); transition: width 0.3s ease;"></div>
+              </div>
+              <div style="display: flex; justify-content: space-between; font-size: 7.5px; color: #94A3B8; margin-top: 2px;">
+                <span id="lblWizMatteFrameCount">Frame: 0/0</span>
+                <span id="lblWizMatteEta">Còn lại: --s</span>
+              </div>
+            </div>
           </div>
 
           <!-- BẢNG TÁCH NỀN THỦ CÔNG TỰ CHỌN (HÚT MÀU NỀN TRỰC TIẾP) -->
@@ -520,9 +981,7 @@
                 <span id="valWizCustomColorHex" style="font-family: monospace; font-size: 8.5px; color: #94A3B8;">#00FF00</span>
               </div>
             </div>
-            <div style="font-size: 8px; color: #7DD3FC; line-height: 1.3;">
-              💡 <em>Bấm <b>"🎯 Hút Màu Nền"</b> rồi click chuột trực tiếp vào mảng tường hoặc rèm đằng sau bé trên màn hình.</em>
-            </div>
+            
             <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px;">
               <span style="font-size: 8.5px; font-weight: 700; color: #94A3B8;">Độ nhạy hút màu:</span>
               <div style="display: flex; align-items: center; gap: 4px; flex: 1; max-width: 170px;">
@@ -559,19 +1018,30 @@
                 🎯 Độ ôm sát người:
               </span>
               <div style="display: flex; align-items: center; gap: 4px; flex: 1; max-width: 170px;">
-                <input type="range" class="range-slider" id="sliderWizCutoutTightness" min="30" max="99" value="92" step="1" style="accent-color: #10B981; flex: 1;">
-                <span id="valWizCutoutTightness" style="font-family: monospace; font-size: 9px; font-weight: 800; color: #34D399; min-width: 32px; text-align: right;">92%</span>
+                <input type="range" class="range-slider" id="sliderWizCutoutTightness" min="30" max="99" value="94" step="1" style="accent-color: #10B981; flex: 1;">
+                <span id="valWizCutoutTightness" style="font-family: monospace; font-size: 9px; font-weight: 800; color: #34D399; min-width: 32px; text-align: right;">94%</span>
               </div>
             </div>
 
-            <!-- Slider 2: Gọt sâu mép viền (Inward Choke) -->
+            <!-- Slider 2: Gọt sâu mép viền (Inward Choke 0-24px) -->
             <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px;">
-              <span style="font-size: 9px; font-weight: 700; color: #F59E0B; display: flex; align-items: center; gap: 3px;" title="Gọt sâu vào viền mép từ 1 đến 12 pixel để loại bỏ hoàn toàn viền tường lem xung quanh cơ thể">
+              <span style="font-size: 9px; font-weight: 700; color: #F59E0B; display: flex; align-items: center; gap: 3px;" title="Gọt sâu vào viền mép từ 1 đến 24 pixel để loại bỏ hoàn toàn viền tường lem xung quanh cơ thể">
                 ✂️ Gọt sâu mép viền:
               </span>
               <div style="display: flex; align-items: center; gap: 4px; flex: 1; max-width: 170px;">
-                <input type="range" class="range-slider" id="sliderWizAiErode" min="0" max="12" value="2" step="1" style="accent-color: #F59E0B; flex: 1;">
-                <span id="valWizAiErode" style="font-family: monospace; font-size: 9px; font-weight: 800; color: #F59E0B; min-width: 32px; text-align: right;">2px</span>
+                <input type="range" class="range-slider" id="sliderWizAiErode" min="0" max="24" value="4" step="1" style="accent-color: #F59E0B; flex: 1;">
+                <span id="valWizAiErode" style="font-family: monospace; font-size: 9px; font-weight: 800; color: #F59E0B; min-width: 32px; text-align: right;">4px</span>
+              </div>
+            </div>
+
+            <!-- Slider 2B: Kéo ôm sát da (Skin Hugging & Choke) -->
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px;">
+              <span style="font-size: 9px; font-weight: 700; color: #EC4899; display: flex; align-items: center; gap: 3px;" title="Kéo viền dính sát vào màu da của học viên, triệt tiêu quầng viền mờ và viền sáng quanh người">
+                🧬 Kéo ôm sát da:
+              </span>
+              <div style="display: flex; align-items: center; gap: 4px; flex: 1; max-width: 170px;">
+                <input type="range" class="range-slider" id="sliderWizSkinTighten" min="0" max="100" value="70" step="5" style="accent-color: #EC4899; flex: 1;">
+                <span id="valWizSkinTighten" style="font-family: monospace; font-size: 9px; font-weight: 800; color: #EC4899; min-width: 32px; text-align: right;">70%</span>
               </div>
             </div>
 
@@ -581,8 +1051,8 @@
                 🛡️ Khóa áo & da mặt:
               </span>
               <div style="display: flex; align-items: center; gap: 4px; flex: 1; max-width: 170px;">
-                <input type="range" class="range-slider" id="sliderWizCoreProtect" min="50" max="100" value="95" step="5" style="accent-color: #38BDF8; flex: 1;">
-                <span id="valWizCoreProtect" style="font-family: monospace; font-size: 9px; font-weight: 800; color: #38BDF8; min-width: 32px; text-align: right;">95%</span>
+                <input type="range" class="range-slider" id="sliderWizCoreProtect" min="50" max="100" value="85" step="5" style="accent-color: #38BDF8; flex: 1;">
+                <span id="valWizCoreProtect" style="font-family: monospace; font-size: 9px; font-weight: 800; color: #38BDF8; min-width: 32px; text-align: right;">85%</span>
               </div>
             </div>
 
@@ -611,7 +1081,7 @@
           
 
           <!-- BỘ CỌ CHỈNH SỬA THỦ CÔNG: TÔ XÓA VÙNG THỪA & KHÔI PHỤC ÁO/TÓC BỊ LẸM -->
-          <div id="wizBrushToolkitBox" style="background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 6px; padding: 6px 8px; margin-top: 5px; display: flex; flex-direction: column; gap: 5px;">
+          <div id="wizBrushToolkitBox" style="background: rgba(38, 44, 60, 0.85); border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 6px; padding: 6px 8px; margin-top: 5px; display: flex; flex-direction: column; gap: 5px;">
             <div style="display: flex; align-items: center; justify-content: space-between;">
               <span style="font-size: 9px; font-weight: 800; color: #38BDF8; display: flex; align-items: center; gap: 3px;">
                 🧹 Cọ Sửa Thủ Công (Nếu AI Tách Thiếu / Lẹm)
@@ -636,16 +1106,14 @@
               <input type="range" class="range-slider" id="sliderWizBrushSize" min="8" max="100" value="24" step="2" style="accent-color: #38BDF8; flex: 1; height: 3px;">
               <span id="valWizBrushSize" style="font-family: monospace; font-size: 8.5px; color: #38BDF8; min-width: 26px; text-align: right;">24px</span>
             </div>
-            <div style="font-size: 8px; color: #64748B; line-height: 1.3;">
-              💡 <em>Chọn <b>🧹 Tô Xóa Nền</b> quét lên góc tường thừa để tẩy sạch; hoặc chọn <b>🖌️ Tô Giữ Lại</b> quét lên mép áo/tóc để khôi phục.</em>
-            </div>
+            
           </div>
 
           <!-- VỊ TRÍ NHÂN VẬT & CẮT PHẦN THỪA (DÀNH CHO PHỤ HUYNH) -->
-          <div style="background: rgba(8, 14, 28, 0.7); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 6px; padding: 5px 6px; margin-top: 4px; display: flex; flex-direction: column; gap: 4px;">
+          <div style="background: rgba(38, 44, 60, 0.85); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 6px; padding: 5px 6px; margin-top: 4px; display: flex; flex-direction: column; gap: 4px;">
             <div style="display: flex; align-items: center; justify-content: space-between; font-size: 9px; font-weight: 700; color: #38BDF8;">
               <span>📍 Vị Trí BTV Nhí:</span>
-              <span style="font-size: 8px; color: #94A3B8;">Kéo thả trực tiếp trên màn hình</span>
+              
             </div>
             <div style="display: flex; gap: 3px;">
               <button type="button" class="btn btn-secondary" id="btnWizPosDesk" style="flex: 1.2; padding: 3px 4px; font-size: 8.5px; font-weight: 800; color: #FFB703; border-color: rgba(255,183,3,0.4);" title="Tự động đặt bé ngồi chuẩn xác sau bàn BTV trường quay">
@@ -658,30 +1126,57 @@
                 🔄 Căn Giữa
               </button>
             </div>
+            <!-- Thanh trượt điều chỉnh vị trí X, Y và thu phóng nhân vật -->
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 4px; font-size: 8.5px; color: #94A3B8; margin-top: 2px;">
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 3px;">
+                <span>↔️ X:</span>
+                <input type="range" class="range-slider" id="sliderWizStudentPosX" min="0" max="1920" step="5" value="960" style="flex: 1; accent-color: #FFB703; height: 3px;">
+                <span id="valWizStudentPosX" style="font-family: monospace; font-size: 8px; color: #FFB703; min-width: 30px; text-align: right;">960px</span>
+              </div>
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 3px;">
+                <span>↕️ Y:</span>
+                <input type="range" class="range-slider" id="sliderWizStudentPosY" min="0" max="1080" step="5" value="640" style="flex: 1; accent-color: #FFB703; height: 3px;">
+                <span id="valWizStudentPosY" style="font-family: monospace; font-size: 8px; color: #FFB703; min-width: 30px; text-align: right;">640px</span>
+              </div>
+            </div>
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 4px; font-size: 8.5px; color: #94A3B8;">
+              <span style="min-width: 60px;">🔍 Thu phóng:</span>
+              <input type="range" class="range-slider" id="sliderWizStudentScale" min="20" max="200" step="2" value="100" style="flex: 1; accent-color: #FFB703; height: 3px;">
+              <span id="valWizStudentScale" style="font-family: monospace; font-size: 8.5px; color: #FFB703; min-width: 30px; text-align: right; font-weight: 800;">100%</span>
+            </div>
             <!-- Cắt nhanh lề thừa (bàn học, tường nhà) -->
             <div style="display: flex; align-items: center; justify-content: space-between; font-size: 8.5px; color: #94A3B8; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 3px;">
               <span title="Cắt bỏ cạnh bàn học hay góc phòng thừa ở 2 bên hoặc đáy video của bé">✂️ Cắt bỏ cạnh thừa:</span>
               <div style="display: flex; gap: 4px; align-items: center;">
-                <label style="margin: 0; font-size: 8px;">Trái: <input type="number" id="inputWizCropLeft" min="0" max="40" value="0" style="width: 28px; font-size: 8.5px; text-align: center; background: #070D1E; border: 1px solid rgba(255,255,255,0.2); color: #FFF; border-radius: 3px;">%</label>
-                <label style="margin: 0; font-size: 8px;">Phải: <input type="number" id="inputWizCropRight" min="0" max="40" value="0" style="width: 28px; font-size: 8.5px; text-align: center; background: #070D1E; border: 1px solid rgba(255,255,255,0.2); color: #FFF; border-radius: 3px;">%</label>
-                <label style="margin: 0; font-size: 8px;">Đáy: <input type="number" id="inputWizCropBottom" min="0" max="40" value="0" style="width: 28px; font-size: 8.5px; text-align: center; background: #070D1E; border: 1px solid rgba(255,255,255,0.2); color: #FFF; border-radius: 3px;">%</label>
+                <label style="margin: 0; font-size: 8px;">Trái: <input type="number" id="inputWizCropLeft" min="0" max="40" value="0" style="width: 28px; font-size: 8.5px; text-align: center; background: #1c202e; border: 1px solid rgba(255,255,255,0.2); color: #FFF; border-radius: 3px;">%</label>
+                <label style="margin: 0; font-size: 8px;">Phải: <input type="number" id="inputWizCropRight" min="0" max="40" value="0" style="width: 28px; font-size: 8.5px; text-align: center; background: #1c202e; border: 1px solid rgba(255,255,255,0.2); color: #FFF; border-radius: 3px;">%</label>
+                <label style="margin: 0; font-size: 8px;">Đáy: <input type="number" id="inputWizCropBottom" min="0" max="40" value="0" style="width: 28px; font-size: 8.5px; text-align: center; background: #1c202e; border: 1px solid rgba(255,255,255,0.2); color: #FFF; border-radius: 3px;">%</label>
               </div>
             </div>
           </div>
 
-          <!-- TỰ ĐỘNG KÉO SÁNG & LÀM NÉT SIÊU PHÂN GIẢI -->
-          <div style="display: flex; align-items: center; justify-content: space-between; gap: 4px; background: rgba(8, 14, 28, 0.7); border: 1px solid rgba(251, 191, 36, 0.25); border-radius: 6px; padding: 4px 6px; margin-top: 4px;">
-            <label style="cursor: pointer; display: flex; align-items: center; gap: 4px; font-size: 9px; font-weight: 700; color: #FBBF24; margin-bottom: 0;">
-              <input type="checkbox" id="chkWizAutoLighting" checked style="accent-color: #F59E0B; width: 12px; height: 12px;">
-              <span>✨ Tự Kéo Sáng & Nét 4K</span>
-            </label>
-            <button type="button" class="btn btn-secondary" id="btnWizAutoGenerateSubs" style="padding: 2px 6px; font-size: 8.5px; color: #38BDF8; border-color: rgba(56,189,248,0.4);" title="Tự động nhận diện giọng nói và tạo phụ đề chuẩn xác">
-              ⚡ Tự Tạo Sub
-            </button>
+          <!-- TỰ ĐỘNG KÉO SÁNG, LÀM NÉT & HẠT PHIM ĐIỆN ẢNH -->
+          <div style="display: flex; flex-direction: column; gap: 4px; background: rgba(38, 44, 60, 0.85); border: 1px solid rgba(251, 191, 36, 0.25); border-radius: 6px; padding: 4px 6px; margin-top: 4px;">
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 4px;">
+              <label style="cursor: pointer; display: flex; align-items: center; gap: 4px; font-size: 9px; font-weight: 700; color: #FBBF24; margin-bottom: 0;">
+                <input type="checkbox" id="chkWizAutoLighting" checked style="accent-color: #F59E0B; width: 12px; height: 12px;">
+                <span>✨ Tự Kéo Sáng & Nét 4K</span>
+              </label>
+              <button type="button" class="btn btn-secondary" id="btnWizAutoGenerateSubs" style="padding: 2px 6px; font-size: 8.5px; color: #38BDF8; border-color: rgba(56,189,248,0.4);" title="Tự động nhận diện giọng nói và tạo phụ đề chuẩn xác">
+                ⚡ Tự Tạo Sub
+              </button>
+            </div>
+            <div style="display: flex; align-items: center; justify-content: space-between; border-top: 1px dashed rgba(255,255,255,0.08); padding-top: 3px;">
+              <label style="cursor: pointer; display: flex; align-items: center; gap: 4px; font-size: 8.5px; font-weight: 700; color: #FFB703; margin-bottom: 0;">
+                <input type="checkbox" id="chkWizFilmGrain" checked style="accent-color: #FF6B00; width: 12px; height: 12px;">
+                <span>🎞️ Hạt phim điện ảnh ProRes 4444 (HMcapcutauto)</span>
+              </label>
+              <span style="font-size: 7.5px; color: #FDBA74;">35mm Grain</span>
+            </div>
           </div>
 
-          <!-- TÙY CHỌN ÂM LƯỢNG, KHỬ ỒN & CẮT KHOẢNG LẶNG CHO BÉ -->
-          <div style="background: rgba(8, 14, 28, 0.7); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 6px; padding: 5px 7px; margin-top: 5px; display: flex; flex-direction: column; gap: 4px;">
+          <!-- TÙY CHỌN ÂM LƯỢNG, KHỬ ỒN, HẠ NHẠC HAIZFLOW & CẮT KHOẢNG LẶNG CHO BÉ -->
+          <div style="background: rgba(38, 44, 60, 0.85); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 6px; padding: 5px 7px; margin-top: 5px; display: flex; flex-direction: column; gap: 4px;">
             <div style="display: flex; align-items: center; justify-content: space-between; gap: 5px;">
               <span style="font-size: 9.5px; font-weight: 700; color: #38BDF8; display: flex; align-items: center; gap: 3px;">
                 <span id="btnWizMuteToggle" style="cursor: pointer;" title="Bật/Tắt tiếng">🔊</span> Âm lượng video:
@@ -702,6 +1197,15 @@
               </select>
             </div>
 
+            <!-- HaizFlow Audio Ducking -->
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 4px; border-top: 1px dashed rgba(255,255,255,0.08); padding-top: 3px;">
+              <label style="cursor: pointer; display: flex; align-items: center; gap: 4px; font-size: 8.5px; font-weight: 700; color: #00E5D4; margin-bottom: 0;">
+                <input type="checkbox" id="chkWizAudioDucking" checked style="accent-color: #00C4B4; width: 12px; height: 12px;">
+                <span>🎵 Tự hạ nhạc nền khi bé nói (-14dB HaizFlow)</span>
+              </label>
+              <span style="font-size: 7.5px; color: #5EEAD4;">Auto Ducking</span>
+            </div>
+
             <div style="display: flex; align-items: center; justify-content: space-between; gap: 4px; border-top: 1px dashed rgba(255,255,255,0.08); padding-top: 3px;">
               <label style="cursor: pointer; display: flex; align-items: center; gap: 4px; font-size: 9px; font-weight: 700; color: #FBBF24; margin-bottom: 0;">
                 <input type="checkbox" id="chkWizSilenceCut" checked style="accent-color: #F59E0B; width: 12px; height: 12px;">
@@ -713,10 +1217,11 @@
               🔗 Đã dồn & nối khít các đoạn nói (0s hở)
             </div>
           </div>
+                  </div>
         </div>
 
         <!-- BƯỚC 3: CHỌN TRƯỜNG QUAY & XUẤT VIDEO -->
-        <div class="wizard-step-box" style="background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(255, 107, 0, 0.3); border-radius: 7px; padding: 6px 8px; margin-bottom: 6px;">
+        <div class="wizard-step-box" style="background: rgba(38, 44, 60, 0.85); border: 1px solid rgba(255, 107, 0, 0.3); border-radius: 7px; padding: 6px 8px; margin-bottom: 6px;">
           <div style="display: flex; align-items: center; gap: 5px; font-size: 10px; font-weight: 800; color: #FFB703; margin-bottom: 5px;">
             <span style="background: #FFB703; color: #000; border-radius: 50%; width: 15px; height: 15px; display: inline-flex; align-items: center; justify-content: center; font-size: 9px; font-weight: 900;">3</span>
             <span>CHỌN TRƯỜNG QUAY YÊU THÍCH:</span>
@@ -725,48 +1230,58 @@
           <!-- Nút chọn bối cảnh mini đồng bộ -->
           <div style="display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px;" id="wizThemePills">
             <button type="button" class="btn-wiz-theme active" data-theme="talk11_talkshow" style="padding: 3px 6px; font-size: 9.5px; font-weight: 700; border-radius: 5px; border: 1.5px solid #FF6B00; background: rgba(255,107,0,0.25); color: #FFB703; cursor: pointer;">🎙️ Solo Talkshow</button>
-            <button type="button" class="btn-wiz-theme" data-theme="talk11_classroom" style="padding: 3px 6px; font-size: 9.5px; font-weight: 700; border-radius: 5px; border: 1px solid rgba(255,255,255,0.15); background: rgba(15,23,42,0.8); color: #CBD5E1; cursor: pointer;">🏫 Google Meet</button>
-            <button type="button" class="btn-wiz-theme" data-theme="talk11_livestream" style="padding: 3px 6px; font-size: 9.5px; font-weight: 700; border-radius: 5px; border: 1.5px solid rgba(255,255,255,0.15); background: rgba(15,23,42,0.8); color: #CBD5E1; cursor: pointer;">📹 Livestream</button>
-            <button type="button" class="btn-wiz-theme" data-theme="white_orange_anchor" style="padding: 3px 6px; font-size: 9.5px; font-weight: 700; border-radius: 5px; border: 1.5px solid rgba(255,255,255,0.15); background: rgba(15,23,42,0.8); color: #CBD5E1; cursor: pointer;">🏛️ Thời Sự Trực Diện</button>
-            <button type="button" class="btn-wiz-theme" data-theme="cyber_neon" style="padding: 3px 6px; font-size: 9.5px; font-weight: 700; border-radius: 5px; border: 1.5px solid rgba(255,255,255,0.15); background: rgba(15,23,42,0.8); color: #CBD5E1; cursor: pointer;">🚀 Cyber 3D</button>
+            <button type="button" class="btn-wiz-theme" data-theme="talk11_classroom" style="padding: 3px 6px; font-size: 9.5px; font-weight: 700; border-radius: 5px; border: 1px solid rgba(255,255,255,0.15); background: rgba(38, 44, 60, 0.85); color: #CBD5E1; cursor: pointer;">🏫 Google Meet</button>
+            <button type="button" class="btn-wiz-theme" data-theme="talk11_livestream" style="padding: 3px 6px; font-size: 9.5px; font-weight: 700; border-radius: 5px; border: 1.5px solid rgba(255,255,255,0.15); background: rgba(38, 44, 60, 0.85); color: #CBD5E1; cursor: pointer;">📹 Livestream</button>
+            <button type="button" class="btn-wiz-theme" data-theme="white_orange_anchor" style="padding: 3px 6px; font-size: 9.5px; font-weight: 700; border-radius: 5px; border: 1.5px solid rgba(255,255,255,0.15); background: rgba(38, 44, 60, 0.85); color: #CBD5E1; cursor: pointer;">🏛️ Thời Sự Trực Diện</button>
+            <button type="button" class="btn-wiz-theme" data-theme="cyber_neon" style="padding: 3px 6px; font-size: 9.5px; font-weight: 700; border-radius: 5px; border: 1.5px solid rgba(255,255,255,0.15); background: rgba(38, 44, 60, 0.85); color: #CBD5E1; cursor: pointer;">🚀 Cyber 3D</button>
+          </div>
+          <div style="display: flex; align-items: center; justify-content: space-between; background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(255,107,0,0.25); border-radius: 5px; padding: 4px 6px; margin-bottom: 6px;">
+            <label style="cursor: pointer; display: flex; align-items: center; gap: 5px; font-size: 9px; font-weight: 700; color: #CBD5E1; margin: 0;">
+              <input type="checkbox" id="chkWizEnable3DMotion" style="width: 13px; height: 13px; accent-color: #FF6B00; cursor: pointer;">
+              <span>Chuyển động 3D (Background & TV)</span>
+            </label>
+            <span id="lblWiz3DMotionBadge" style="font-size: 8px; font-weight: 800; color: #94A3B8;">Tĩnh (Đứng Im)</span>
           </div>
 
-          <!-- CHỌN HIỆU ỨNG CHUYỂN TIẾP TRUYỀN HÌNH CAPCUT -->
-          <div style="margin-bottom: 6px; background: rgba(8, 14, 28, 0.65); border: 1px solid rgba(255, 183, 3, 0.25); border-radius: 6px; padding: 4px 6px;">
+          <!-- CHỌN HIỆU ỨNG CHUYỂN TIẾP TRUYỀN HÌNH CAPCUT & CONCAT -->
+          <div style="margin-bottom: 6px; background: rgba(38, 44, 60, 0.85); border: 1px solid rgba(255, 183, 3, 0.25); border-radius: 6px; padding: 4px 6px;">
             <div style="display: flex; align-items: center; justify-content: space-between; gap: 4px;">
-              <span style="font-size: 9px; font-weight: 800; color: #FFB703;">✨ Chuyển Cảnh TV:</span>
+              <span style="font-size: 9px; font-weight: 800; color: #FFB703;">✨ Chuyển Cảnh:</span>
               <select id="wizSelectTvTransition" class="form-control" style="font-size: 8.5px; font-weight: 700; color: #FFB703; background: #0A1124; padding: 1px 4px; flex: 1; max-width: 175px; border-color: rgba(255,183,3,0.3);">
-                <option value="combo_zoom_flash" selected>⚡ Chuyển Tiếp Kết Hợp (CapCut Hot)</option>
-                <option value="tv_pop_bounce">📺 Bật Màn TV 3D (Đài TH)</option>
-                <option value="whip_whoosh">💨 Vút Gió Chuyển Cảnh</option>
-                <option value="news_flash">📸 Chớp Trắng Phóng Sự</option>
-                <option value="news_slide_push">📰 Trượt Khung Báo 3D</option>
-                <option value="spin_twist">🌀 Xoay Xoáy & Zoom</option>
-                <option value="tv_glitch_static">📺 Nhiễu Sóng Thời Sự</option>
-                <option value="dip_to_black">🎬 Mờ Dần Qua Đen</option>
+                <option value="fade" selected>🎬 Mờ Chồng (Concat xfade)</option>
+                <option value="dissolve">✨ Hòa Tan (Dissolve)</option>
+                <option value="slideleft">⬅️ Trượt Trái (Slide Left)</option>
+                <option value="wipeleft">🧹 Quét Hình (Wipe Left)</option>
+                <option value="combo_zoom_flash">⚡ Chớp Sáng (CapCut Hot)</option>
+                <option value="tv_pop_bounce">📺 Bật Màn TV 3D</option>
                 <option value="ken_burns_zoom">🔍 Thu Phóng Điện Ảnh</option>
               </select>
             </div>
           </div>
 
           <!-- Nút xuất bản tin to đùng -->
-          <button type="button" class="btn btn-video" id="btnWizExportVideo" style="width: 100%; justify-content: center; font-size: 11.5px; font-weight: 900; padding: 7px 10px; border-radius: 7px; background: linear-gradient(135deg, #FF6B00 0%, #EA580C 100%); color: white; box-shadow: 0 4px 15px rgba(255,107,0,0.5); border: none; cursor: pointer;">
-            ⚡ TẠO & XUẤT BẢN TIN FULL HD (60s)
+          <!-- NÚT 1: XUẤT BẢN TIN NHANH 1-CLICK -->
+          <button type="button" class="btn btn-video" id="btnWizExportVideo" style="width: 100%; justify-content: center; font-size: 11.5px; font-weight: 900; padding: 8px 12px; border-radius: 7px; background: linear-gradient(135deg, #FF6B00 0%, #EA580C 100%); color: white; box-shadow: 0 4px 18px rgba(255,107,0,0.5); border: none; cursor: pointer; display: flex; align-items: center; gap: 6px;">
+            <span>⚡ TẠO & XUẤT BẢN TIN FULL HD (1-CLICK NHANH)</span>
           </button>
-        </div>
 
-        <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 4px; padding: 0 2px;">
-          <span style="font-size: 9px; color: #94A3B8;">Muốn chỉnh thêm nhạc nền, phụ đề hay timeline?</span>
-          <button type="button" id="btnWizSwitchToPro" style="background: none; border: none; color: #38BDF8; font-size: 9px; font-weight: 800; cursor: pointer; text-decoration: underline;">
-            Mở Chế Độ Chuyên Sâu ▶
+          <!-- NÚT 2: CHUYỂN SANG CHẾ ĐỘ CHỈNH SỬA CHUYÊN SÂU (PRO NLE) -->
+          <button type="button" id="btnWizSwitchToPro" style="width: 100%; margin-top: 5px; padding: 7px 10px; border-radius: 7px; background: rgba(14, 165, 233, 0.12); border: 1.5px solid rgba(56, 189, 248, 0.45); color: #38BDF8; font-size: 9.5px; font-weight: 800; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; transition: all 0.2s ease;">
+            <div style="display: flex; align-items: center; gap: 5px;">
+              <span style="font-size: 13px;">🎛️</span>
+              <span>MỞ CHẾ ĐỘ CHỈNH SỬA CHUYÊN SÂU (PRO NLE) ▶</span>
+            </div>
           </button>
         </div>
       </div>
 
-      <!-- STICKY PINNED HEADER: BẢNG ĐIỀU KHIỂN + TÌM KIẾM + TABS DANH MỤC (LUÔN GHIM TRÊN ĐẦU KHI LƯỚT) -->
-
+      <!-- Đóng viewCapcutWizard, capcutMediaContent và capcutPanelMedia -->
         </div>
       </div>
+    </div>
+    <!-- THANH CO GIÃN 1 (GIỮA KHO CÔNG CỤ VÀ MÀN HÌNH PREVIEW) -->
+    <div class="capcut-resizer-col" id="resizerMediaCenter" title="Kéo chuột sang trái/phải để co giãn Kho công cụ & Màn hình preview (Nhấp đúp để đặt lại)">
+      <div class="resizer-col-line"></div>
     </div>
     <!-- PANE 2 (CENTER): TRÌNH PHÁT PREVIEW (CAPCUT PLAYER MONITOR) -->
     <div class="capcut-panel capcut-panel-player preview-panel" id="capcutPanelPlayer">
@@ -785,6 +1300,12 @@
       <div class="capcut-player-body">
         <div class="preview-canvas-wrapper" id="canvasWrapper">
           <canvas id="mainCanvas" width="1920" height="1080"></canvas>
+          <!-- DRAG & DROP HUD OVERLAY -->
+          <div class="canvas-dropzone-overlay" id="canvasDropzoneOverlay" style="display: none; position: absolute; inset: 0; background: rgba(15, 23, 42, 0.88); backdrop-filter: blur(6px); border: 2.5px dashed #38BDF8; border-radius: 8px; z-index: 100; align-items: center; justify-content: center; flex-direction: column; gap: 8px; color: #38BDF8; pointer-events: none;">
+            <span style="font-size: 38px;">🎬</span>
+            <div style="font-weight: 800; font-size: 15px; color: #FFFFFF; letter-spacing: 0.5px;">THẢ VIDEO VÀO ĐÂY ĐỂ NẠP VÀO TRƯỜNG QUAY</div>
+            <div style="font-size: 11.5px; color: #94A3B8;">Thả 1 video để làm Video BTV Nhí • Thả nhiều tệp để làm TV Slide</div>
+          </div>
           <!-- SAFE AREA GUIDELINES OVERLAY -->
           <div class="safe-area-overlay" id="safeAreaOverlay">
             <div class="safe-area-action">
@@ -814,12 +1335,16 @@
         </div>
 
         <div class="capcut-player-actions">
-          <span class="capcut-player-badge" id="playerQualityBadge">Đầy đủ</span>
+          <span class="capcut-player-badge" id="playerQualityBadge" title="Chế độ kích cỡ Preview: Đầy đủ (Fit) / Mở rộng (Fill) / 100% Gốc / 75% / 50% (Nhấp để đổi, hoặc giữ Ctrl + Lăn chuột)">Đầy đủ</span>
           <button type="button" class="capcut-player-btn-ratio" id="btnPlayerRatioToggle" title="Đổi tỷ lệ 16:9 / 9:16">
             <span id="labelPlayerRatio">16:9</span>
           </button>
         </div>
       </div>
+    </div>
+    <!-- THANH CO GIÃN 2 (GIỮA MÀN HÌNH PREVIEW VÀ BẢNG CHI TIẾT) -->
+    <div class="capcut-resizer-col" id="resizerCenterInspector" title="Kéo chuột sang trái/phải để co giãn Màn hình preview & Bảng chi tiết (Nhấp đúp để đặt lại)">
+      <div class="resizer-col-line"></div>
     </div>
     <!-- PANE 3 (RIGHT): BẢNG CHI TIẾT & THUỘC TÍNH (CAPCUT INSPECTOR & DỰ ÁN) -->
     <div class="capcut-panel capcut-panel-inspector" id="capcutPanelInspector">
@@ -834,36 +1359,39 @@
       </div>
 
       <div class="capcut-inspector-scroll sidebar" id="capcutInspectorScroll">
+        <div role="group" aria-label="Chế độ giao diện" style="display: flex; gap: 6px; margin-bottom: 8px;">
+          <button type="button" class="btn-app-mode active" id="btnModeSimpleWizard" aria-pressed="true" style="flex: 1; padding: 6px 8px; border: 1px solid rgba(255,107,0,0.4); border-radius: 6px; background: linear-gradient(135deg, #FF6B00 0%, #FF8C00 100%); color: #FFFFFF; font-size: 9px; font-weight: 800; cursor: pointer;">3 BƯỚC NHANH</button>
+          <button type="button" class="btn-app-mode" id="btnModeProStudio" aria-pressed="false" style="flex: 1; padding: 6px 8px; border: 1px solid rgba(255,255,255,0.15); border-radius: 6px; background: transparent; color: #94A3B8; font-size: 9px; font-weight: 800; cursor: pointer;">CHUYÊN SÂU PRO</button>
+        </div>
         <!-- CAPCUT SMART SUGGESTIONS CARD (Gợi ý thông minh) -->
         <div class="capcut-smart-suggestions" id="boxCapcutSmartSuggestions">
           <div class="capcut-smart-header">
             <span class="capcut-smart-title">💎 Gợi ý thông minh</span>
-            <button type="button" class="btn-capcut-analyze" id="btnCapcutAnalyze">✦ Phân tích</button>
+            <button type="button" class="btn-capcut-analyze" id="btnCapcutAnalyze" title="AI quét độ sáng da, ánh sáng phòng & âm trường để tự động căn chỉnh tối ưu nhất">✦ Phân tích</button>
           </div>
-          <div style="font-size: 10px; color: var(--capcut-text-muted);">Tối ưu màu da bé & khử ồn âm thanh chuẩn truyền hình</div>
-          <div class="capcut-smart-switches">
-            <label class="capcut-switch-row">
+                    <div class="capcut-smart-switches">
+            <label class="capcut-switch-row" title="Tự động tối ưu màu da trắng hồng, rạng rỡ và sắc nét chuẩn Studio phát sóng">
               <span>✨ Làm cho màu đẹp hơn</span>
               <span class="capcut-switch">
                 <input type="checkbox" id="chkSmartColorEnhance" checked>
                 <span class="capcut-slider"></span>
               </span>
             </label>
-            <label class="capcut-switch-row">
+            <label class="capcut-switch-row" title="Tự động cân bằng sáng, cứu sáng phòng tối (Studio Fill Light) và làm đều màu">
               <span>🎨 Điều chỉnh màu đồng đều</span>
               <span class="capcut-switch">
                 <input type="checkbox" id="chkSmartColorBalance" checked>
                 <span class="capcut-slider"></span>
               </span>
             </label>
-            <label class="capcut-switch-row">
+            <label class="capcut-switch-row" title="Tự động nén và ổn định âm lượng đồng đều chuẩn phát sóng truyền hình, chống rè tiếng">
               <span>🔊 Điều chỉnh âm lượng đồng đều</span>
               <span class="capcut-switch">
                 <input type="checkbox" id="chkSmartAudioLevel" checked>
                 <span class="capcut-slider"></span>
               </span>
             </label>
-            <label class="capcut-switch-row">
+            <label class="capcut-switch-row" title="Tự động khử tiếng ồn phòng, cắt tiếng rền quạt và tăng độ rõ lời nói của BTV Nhí">
               <span>🎙️ Làm cho giọng nói nghe rõ hơn</span>
               <span class="capcut-switch">
                 <input type="checkbox" id="chkSmartVoiceIsolate" checked>
@@ -874,16 +1402,88 @@
         </div>
 
         <!-- PROJECT INFO VIEW (When "Dự án" tab is selected) -->
-        <div id="inspectorProjectView" style="display: none; background: #222228; border: 1px solid rgba(255,255,255,0.06); border-radius: 8px; padding: 10px; margin-bottom: 8px;">
-          <div style="font-size: 11px; font-weight: 800; color: #38BDF8; margin-bottom: 8px;">📋 THÔNG TIN BẢN TIN:</div>
-          <div style="display: flex; flex-direction: column; gap: 6px;">
+        <div id="inspectorProjectView" style="display: none; background: #1a1d27; border: 1.5px solid rgba(0, 196, 180, 0.4); border-radius: 8px; padding: 10px; margin-bottom: 8px; flex-direction: column; gap: 8px;">
+          <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 6px;">
+            <div style="font-size: 11.5px; font-weight: 800; color: #00E5D4; display: flex; align-items: center; gap: 5px;">
+              <span>📋</span> <span>TỔNG QUAN DỰ ÁN & HỆ THỐNG LÕI</span>
+            </div>
+            <span style="font-size: 8px; background: rgba(0,229,212,0.15); color: #00E5D4; padding: 1px 5px; border-radius: 3px; font-weight: 800;">v2.5 Unified</span>
+          </div>
+
+          <!-- Thông tin BTV Nhí -->
+          <div style="background: rgba(38, 44, 60, 0.85); border: 1px solid rgba(255,255,255,0.08); border-radius: 6px; padding: 6px 8px; display: flex; flex-direction: column; gap: 4px;">
             <div>
-              <label style="font-size: 9.5px; color: #94A3B8; font-weight: 700; display: block; margin-bottom: 2px;">Tên học viên (BTV Nhí):</label>
-              <input type="text" id="inputAnchorName" class="form-control" value="MINH THÀNH" style="font-weight: 800; color: #FFB703; text-transform: uppercase;">
+              <label style="font-size: 9px; color: #94A3B8; font-weight: 700; display: block; margin-bottom: 2px;">Tên học viên (BTV Nhí):</label>
+              <input type="text" id="inputInspectorAnchorName" class="form-control" value="MINH THÀNH" style="font-weight: 800; color: #FFB703; text-transform: uppercase; font-size: 10.5px;">
             </div>
             <div>
-              <label style="font-size: 9.5px; color: #94A3B8; font-weight: 700; display: block; margin-bottom: 2px;">Chức danh phát sóng:</label>
-              <input type="text" id="inputAnchorTitle" class="form-control" value="PHÓNG VIÊN NHÍ TALK11" style="font-weight: 700;">
+              <label style="font-size: 9px; color: #94A3B8; font-weight: 700; display: block; margin-bottom: 2px;">Chức danh phát sóng:</label>
+              <input type="text" id="inputInspectorAnchorTitle" class="form-control" value="BIÊN TẬP VIÊN NHÍ TALK11" style="font-weight: 700; font-size: 10px;">
+            </div>
+          </div>
+
+          <!-- Thông số kỹ thuật dự án NLE -->
+          <div style="background: rgba(38, 44, 60, 0.85); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 6px; padding: 6px 8px; display: flex; flex-direction: column; gap: 3px; font-size: 9px;">
+            <div style="font-weight: 800; color: #38BDF8; margin-bottom: 2px;">📐 THÔNG SỐ KỸ THUẬT:</div>
+            <div style="display: flex; justify-content: space-between; color: #CBD5E1;">
+              <span>Tỷ lệ khung hình:</span>
+              <strong id="inspProjRatioText" style="color: #FFB703;">16:9 Ngang (1920x1080)</strong>
+            </div>
+            <div style="display: flex; justify-content: space-between; color: #CBD5E1;">
+              <span>Tốc độ khung hình:</span>
+              <strong id="inspProjFpsText" style="color: #34D399;">60 FPS Chuẩn TV</strong>
+            </div>
+            <div style="display: flex; justify-content: space-between; color: #CBD5E1;">
+              <span>Tổng thời lượng:</span>
+              <strong id="inspProjDurText" style="color: #38BDF8;">60 Giây</strong>
+            </div>
+          </div>
+
+          <!-- Trạng thái Hợp Nhất 3 Công Cụ Lõi (Tri-Tool Unified Engine) -->
+          <div style="background: rgba(38, 44, 60, 0.85); border: 1.5px solid rgba(0, 196, 180, 0.35); border-radius: 6px; padding: 6px 8px; display: flex; flex-direction: column; gap: 4px; font-size: 8.5px;">
+            <div style="font-weight: 800; color: #00E5D4; display: flex; align-items: center; justify-content: space-between;">
+              <span>🚀 3 CÔNG CỤ ĐÃ SÁP NHẬP:</span>
+              <span style="color: #34D399; font-weight: 900;">● 100% ONLINE</span>
+            </div>
+            <div style="display: flex; align-items: center; justify-content: space-between; color: #CBD5E1;">
+              <span>🎬 <strong>HMcapcutauto:</strong> CapCut Draft v9.5.0 + Grain</span>
+              <span style="color: #34D399; font-weight: 700;">✓ Sẵn sàng</span>
+            </div>
+            <div style="display: flex; align-items: center; justify-content: space-between; color: #CBD5E1;">
+              <span>⚡ <strong>Concat:</strong> Multi-Track JSON v2 + xfade</span>
+              <span style="color: #34D399; font-weight: 700;">✓ Sẵn sàng</span>
+            </div>
+            <div style="display: flex; align-items: center; justify-content: space-between; color: #CBD5E1;">
+              <span>🌊 <strong>HaizFlow:</strong> Ducking -14dB + Reframe 9:16</span>
+              <span style="color: #34D399; font-weight: 700;">✓ Kích hoạt</span>
+            </div>
+          </div>
+
+          <!-- Thống kê 6 Rãnh Đa Rãnh Concat (Active Tracks) -->
+          <div style="background: rgba(38, 44, 60, 0.85); border: 1px solid rgba(255,255,255,0.08); border-radius: 6px; padding: 6px 8px; display: flex; flex-direction: column; gap: 3px; font-size: 8.5px;">
+            <div style="font-weight: 800; color: #FBBF24;">📊 6 RÃNH TIMELINE CONCAT:</div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 3px; color: #94A3B8;">
+              <div>• Track 1: BTV Nhí <span style="color:#34D399;">(AI RVM)</span></div>
+              <div>• Track 2: Nền 3D <span style="color:#38BDF8;">(Theme)</span></div>
+              <div>• Track 3: TV Screen <span style="color:#FBBF24;">(Media)</span></div>
+              <div>• Track 4: Bàn Tiền Cảnh</div>
+              <div>• Track 5: BGM <span style="color:#00E5D4;">(Ducking)</span></div>
+              <div>• Track 6: Subtitle <span style="color:#A78BFA;">(SRT)</span></div>
+            </div>
+          </div>
+
+          <!-- Nút thao tác nhanh từ bảng Dự án -->
+          <div style="display: flex; flex-direction: column; gap: 4px; margin-top: 2px;">
+            <button type="button" class="btn btn-video" id="btnInspQuickCapcutDraft" style="padding: 5px; font-size: 9.5px; font-weight: 800; background: linear-gradient(135deg, #00C4B4 0%, #0284C7 100%);">
+              🚀 Xuất Sang CapCut PC Draft (1-Click)
+            </button>
+            <div style="display: flex; gap: 4px;">
+              <button type="button" class="btn btn-secondary" id="btnInspQuickDirectRender" style="flex: 1; padding: 4px; font-size: 9px; font-weight: 700; color: #F59E0B; border-color: rgba(245,158,11,0.4);" title="Render MP4 trực tiếp qua Concat FFmpeg">
+                ⚡ Render MP4
+              </button>
+              <button type="button" class="btn btn-secondary" id="btnInspQuickDownloadConcat" style="flex: 1; padding: 4px; font-size: 9px; font-weight: 700; color: #A78BFA; border-color: rgba(167,139,250,0.4);" title="Tải file Concat Project JSON v2">
+                📄 Concat JSON
+              </button>
             </div>
           </div>
         </div>
@@ -988,7 +1588,7 @@
           </div>
 
           <!-- STUDIO LIGHTING & COLOR TONE -->
-          <div style="background: rgba(10, 16, 30, 0.7); border-radius: 6px; padding: 6px 8px; margin-top: 6px; border: 1px solid rgba(255,255,255,0.08);">
+          <div style="background: rgba(10, 16, 30, 0.7); border-radius: 6px; padding: 6px 8px; margin-top: 6px; border: 1px solid rgba(255,255,255,0.16);">
             <div style="font-size: 10px; font-weight: 700; color: #38BDF8; margin-bottom: 4px;">🎨 Tông Màu & Ánh Sáng Studio:</div>
             <div class="tint-pills" id="studioTintPills">
               <button type="button" class="btn-tint-pill active" data-tint="talk11_orange">Cam Talk11</button>
@@ -999,7 +1599,7 @@
             </div>
 
             <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 10px; color: #94A3B8; margin-top: 5px;">
-              <span>💡 Độ sáng nền:</span>
+              <span>Độ sáng nền:</span>
               <input type="range" class="range-slider" id="sliderStudioBrightness" min="50" max="150" step="5" value="100">
               <span id="valStudioBrightness" style="font-family: monospace; font-size: 9.5px; color: #FFB703; min-width: 32px; text-align: right;">100%</span>
             </div>
@@ -1045,7 +1645,7 @@
             <div style="display: flex; gap: 4px; flex-wrap: wrap;">
               <label class="btn btn-video" style="flex: 1.2; justify-content: center; font-size: 10px; padding: 4px 6px; cursor: pointer; margin-bottom: 0;" title="Tải video học viên (.mp4, .webm, .mov) từ máy tính">
                 ➕ Tải Video Học Viên
-                <input type="file" id="inputStudentVideoFile" accept="video/*" style="display: none;">
+                <input type="file" id="inputStudentVideoFile" accept="video/*,image/*" style="display: none;">
               </label>
               
               <button type="button" class="btn btn-secondary" id="btnLoadSampleStudentVideo" style="flex: 1; justify-content: center; font-size: 10px; padding: 4px 6px; color: #FBBF24; border-color: rgba(251,191,36,0.4);" title="Nạp video học viên mẫu có sẵn của TALK11">
@@ -1093,7 +1693,7 @@
             </div>
             <div id="proCustomColorBar" style="display: none; align-items: center; justify-content: space-between; font-size: 8.5px; color: #38BDF8; background: rgba(56,189,248,0.1); padding: 3px 6px; border-radius: 4px; border: 1px solid rgba(56,189,248,0.25);">
               <span>🎯 Mã màu tách: <b id="valProCustomColorHex" style="font-family: monospace;">#00FF00</b></span>
-              <span style="font-size: 8px; color: #94A3B8;">Bấm '🎯 Hút' rồi click lên video để lấy màu</span>
+              
             </div>
 
             <!-- BỘ TÁCH NỀN AI ĐỈNH CAO ALL-IN-ONE (GỘP CHUNG 4 PRESET THÀNH 1 ENGINE DUY NHẤT) -->
@@ -1109,17 +1709,34 @@
                 <span style="font-size: 13px;">✨</span>
                 <div>
                   <div style="font-size: 9.5px; font-weight: 800; color: #34D399;">TÁCH NỀN AI ĐỈNH CAO (ALL-IN-ONE)</div>
-                  <div style="font-size: 8px; color: #94A3B8;">Tự động ôm sát viền da & tóc • Khóa áo trắng • Giữ tóc tơ • Siêu mượt 60FPS</div>
+                  
                 </div>
               </div>
               <div style="display: flex; align-items: center; gap: 4px;">
-                <button type="button" id="btnProAutoCalibrate" class="btn btn-secondary" style="padding: 2px 6px; font-size: 8px; font-weight: 800; color: #38BDF8; border-color: rgba(56,189,248,0.5); background: rgba(56,189,248,0.12);" title="Tự động đo độ sáng phòng và tối ưu thông số tách người">⚡ Tự Cân Chỉnh AI</button>
-                <span style="font-size: 8px; font-weight: 800; color: #F59E0B; background: rgba(245,158,11,0.2); border: 1px solid rgba(245,158,11,0.4); padding: 1px 5px; border-radius: 3px;">🔥 Siêu Sát Da & Tóc</span>
+                <button type="button" id="btnProFullVideoMatte" class="btn btn-primary" style="padding: 2px 7px; font-size: 8.5px; font-weight: 800; color: #041019; background: linear-gradient(135deg, #10B981, #06B6D4); border: none; border-radius: 4px; cursor: pointer;" title="Tách nền toàn bộ video từng frame chuẩn ChatGPT AI">🚀 Tách Nền Video AI</button>
+                <button type="button" id="btnProChatGptMatte" class="btn btn-secondary" style="padding: 2px 6px; font-size: 8px; font-weight: 800; color: #00E5D4; border-color: rgba(0,229,212,0.5); background: rgba(0,229,212,0.15);" title="Tách nền ảnh/frame hiện tại chuẩn kỹ thuật ChatGPT (BiRefNet/U2Net)">🌟 Tách 1 Frame</button>
+                <button type="button" id="btnDownloadCutoutPNG" class="btn btn-secondary" style="padding: 2px 6px; font-size: 8px; font-weight: 800; color: #34D399; border-color: rgba(52,211,153,0.5); background: rgba(52,211,153,0.15);" title="Tải ảnh PNG đã tách nền trong suốt thực sự (True Alpha)">📥 Tải PNG Alpha</button>
+                <button type="button" id="btnProAutoCalibrate" class="btn btn-secondary" style="padding: 2px 6px; font-size: 8px; font-weight: 800; color: #38BDF8; border-color: rgba(56,189,248,0.5); background: rgba(56,189,248,0.12);" title="Tự động đo độ sáng phòng và tối ưu thông số tách người">⚡ Cân Chỉnh</button>
+                <span style="font-size: 8px; font-weight: 800; color: #F59E0B; background: rgba(245,158,11,0.2); border: 1px solid rgba(245,158,11,0.4); padding: 1px 5px; border-radius: 3px;">🔥 Siêu Sát Da</span>
+              </div>
+            </div>
+            <!-- Live Progress Bar Pro Mode -->
+            <div id="boxProVideoMatteProgress" style="display: none; background: rgba(15, 23, 42, 0.9); border: 1px solid rgba(16, 185, 129, 0.4); border-radius: 5px; padding: 5px 7px; margin-top: 4px;">
+              <div style="display: flex; justify-content: space-between; font-size: 8.5px; color: #34D399; font-weight: 700; margin-bottom: 3px;">
+                <span id="lblProMatteStatusText">⏳ Đang xử lý...</span>
+                <span id="lblProMattePercentText">0%</span>
+              </div>
+              <div style="width: 100%; height: 5px; background: rgba(255,255,255,0.1); border-radius: 3px; overflow: hidden;">
+                <div id="barProMatteProgress" style="width: 0%; height: 100%; background: linear-gradient(90deg, #10B981, #00E5D4); transition: width 0.3s ease;"></div>
+              </div>
+              <div style="display: flex; justify-content: space-between; font-size: 7.5px; color: #94A3B8; margin-top: 2px;">
+                <span id="lblProMatteFrameCount">Frame: 0/0</span>
+                <span id="lblProMatteEta">Còn lại: --s</span>
               </div>
             </div>
 
             <!-- CÔNG CỤ TINH CHỈNH MẶT NẠ TRỰC TIẾP TRÊN CANVAS (CHỌN CHỦ THỂ / TÔ GIỮ / TÔ XÓA) -->
-            <div style="background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 6px; padding: 5px 6px; display: flex; flex-direction: column; gap: 4px;">
+            <div style="background: rgba(38, 44, 60, 0.85); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 6px; padding: 5px 6px; display: flex; flex-direction: column; gap: 4px;">
               <div style="display: flex; justify-content: space-between; align-items: center;">
                 <span style="font-size: 9px; font-weight: 800; color: #38BDF8;">🎯 Công Cụ Tinh Chỉnh Mặt Nạ (Interactive)</span>
                 <button type="button" id="btnClearMatteStrokes" style="background: none; border: none; color: #94A3B8; font-size: 8.5px; cursor: pointer; padding: 0;" title="Xóa toàn bộ cọ vẽ và điểm chọn thủ công">↺ Đặt lại cọ</button>
@@ -1145,6 +1762,7 @@
                 <button type="button" class="btn-tint-pill" id="btnPrevModeCheckerboard" data-pmode="checkerboard" style="padding: 1px 4px; font-size: 8.5px;">🏁 Trong Suốt</button>
                 <button type="button" class="btn-tint-pill" id="btnPrevModeAlpha" data-pmode="alpha_matte" style="padding: 1px 4px; font-size: 8.5px;">⬛ Alpha</button>
                 <button type="button" class="btn-tint-pill" id="btnPrevModeGreen" data-pmode="greenscreen" style="padding: 1px 4px; font-size: 8.5px;">🟢 Phông</button>
+                <button type="button" class="btn-tint-pill" id="btnPrevModeGreenMask" data-pmode="mask_green" style="padding: 1px 4px; font-size: 8.5px; color: #34D399; font-weight: 800;" title="Xem lớp phủ xanh chọn chủ thể người (như CapCut / Runway / Concat)">🟩 Phủ Xanh</button>
               </div>
             </div>
 
@@ -1159,21 +1777,27 @@
             <!-- Sliders: Tolerance / AI Confidence, Feather, Despill -->
             <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 10px; color: #94A3B8;">
               <span style="min-width: 90px;" id="lblChromaTolerance" title="Kéo tăng để ôm sát dính người hơn nữa, triệt tiêu toàn bộ viền lem nền">🎯 Độ ôm sát người:</span>
-              <input type="range" class="range-slider" id="sliderChromaTolerance" min="30" max="99" value="92" step="1" style="accent-color: #10B981; flex: 1;">
+              <input type="range" class="range-slider" id="sliderChromaTolerance" min="30" max="100" value="92" step="1" style="accent-color: #10B981; flex: 1;">
               <span id="valChromaTolerance" style="font-family: monospace; font-size: 9.5px; color: #34D399; min-width: 28px; text-align: right;">92%</span>
             </div>
 
             <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 10px; color: #94A3B8;">
-              <span style="min-width: 90px;" title="Tự động gọt ôm sát mép người, triệt tiêu 100% viền trắng tường phòng (Chuẩn CapCut Pro)">✂️ Gọt viền mép CapCut:</span>
-              <input type="range" class="range-slider" id="sliderAiErode" min="0" max="12" value="2" step="1" style="accent-color: #F59E0B; flex: 1;">
-              <span id="valAiErode" style="font-family: monospace; font-size: 9.5px; color: #F59E0B; min-width: 28px; text-align: right;">2px</span>
+              <span style="min-width: 90px;" title="Tự động gọt ôm sát mép người (0-24px), triệt tiêu 100% viền trắng tường phòng (Chuẩn CapCut Pro)">✂️ Gọt viền mép CapCut:</span>
+              <input type="range" class="range-slider" id="sliderAiErode" min="0" max="24" value="4" step="1" style="accent-color: #F59E0B; flex: 1;">
+              <span id="valAiErode" style="font-family: monospace; font-size: 9.5px; color: #F59E0B; min-width: 28px; text-align: right;">4px</span>
+            </div>
+
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 10px; color: #94A3B8;">
+              <span style="min-width: 90px;" title="Kéo viền dính sát vào màu da của học viên, triệt tiêu 100% quầng viền nền và viền xanh lem">🧬 Kéo ôm sát da:</span>
+              <input type="range" class="range-slider" id="sliderSkinTighten" min="0" max="100" value="70" step="5" style="accent-color: #EC4899; flex: 1;">
+              <span id="valSkinTighten" style="font-family: monospace; font-size: 9.5px; color: #EC4899; min-width: 28px; text-align: right;">70%</span>
             </div>
 
             <!-- PHOTOSHOP CORE MATTE PROTECTION: KHÓA ÁO TRẮNG ĐỒNG PHỤC HỌC SINH -->
             <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 10px; color: #94A3B8;">
               <span style="min-width: 90px;" title="Photoshop Core Protection: Khóa 100% ruột thân thể & áo đồng phục trắng học sinh, không bao giờ bị thủng hay lem tường">🛡️ Khóa áo trắng học sinh:</span>
-              <input type="range" class="range-slider" id="sliderMatteCoreProtect" min="0" max="100" value="95" step="5" style="accent-color: #38BDF8; flex: 1;">
-              <span id="valMatteCoreProtect" style="font-family: monospace; font-size: 9.5px; color: #38BDF8; min-width: 28px; text-align: right;">95%</span>
+              <input type="range" class="range-slider" id="sliderMatteCoreProtect" min="0" max="100" value="85" step="5" style="accent-color: #38BDF8; flex: 1;">
+              <span id="valMatteCoreProtect" style="font-family: monospace; font-size: 9.5px; color: #38BDF8; min-width: 28px; text-align: right;">85%</span>
             </div>
 
             <!-- DAVINCI MAGIC HAIR DETAIL RECOVERY: BỘ LỌC TÓC TƠ CAO TẦN -->
@@ -1217,9 +1841,9 @@
             <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 9.5px; color: #94A3B8; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 4px;">
               <span>✂️ Cắt lề ngoài thừa:</span>
               <div style="display: flex; gap: 3px; align-items: center;">
-                <input type="number" id="inputCropLeft" min="0" max="40" value="0" style="width: 32px; font-size: 9px; text-align: center; background: #070D1E; border: 1px solid rgba(255,255,255,0.2); color: #FFF; border-radius: 3px;" title="Cắt lề trái (%)">%T
-                <input type="number" id="inputCropRight" min="0" max="40" value="0" style="width: 32px; font-size: 9px; text-align: center; background: #070D1E; border: 1px solid rgba(255,255,255,0.2); color: #FFF; border-radius: 3px;" title="Cắt lề phải (%)">%P
-                <input type="number" id="inputCropBottom" min="0" max="40" value="0" style="width: 32px; font-size: 9px; text-align: center; background: #070D1E; border: 1px solid rgba(255,255,255,0.2); color: #FFF; border-radius: 3px;" title="Cắt lề đáy (%)">%D
+                <input type="number" id="inputCropLeft" min="0" max="40" value="0" style="width: 32px; font-size: 9px; text-align: center; background: #1c202e; border: 1px solid rgba(255,255,255,0.2); color: #FFF; border-radius: 3px;" title="Cắt lề trái (%)">%T
+                <input type="number" id="inputCropRight" min="0" max="40" value="0" style="width: 32px; font-size: 9px; text-align: center; background: #1c202e; border: 1px solid rgba(255,255,255,0.2); color: #FFF; border-radius: 3px;" title="Cắt lề phải (%)">%P
+                <input type="number" id="inputCropBottom" min="0" max="40" value="0" style="width: 32px; font-size: 9px; text-align: center; background: #1c202e; border: 1px solid rgba(255,255,255,0.2); color: #FFF; border-radius: 3px;" title="Cắt lề đáy (%)">%D
               </div>
             </div>
           </div>
@@ -1272,7 +1896,7 @@
             </div>
 
             <!-- Tự Động Cắt Bỏ Đoạn Im Lặng / Không Nói -->
-            <div style="background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(251, 191, 36, 0.3); border-radius: 6px; padding: 5px 7px;">
+            <div style="background: rgba(38, 44, 60, 0.85); border: 1px solid rgba(251, 191, 36, 0.3); border-radius: 6px; padding: 5px 7px;">
               <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 3px;">
                 <label style="cursor: pointer; display: flex; align-items: center; gap: 4px; font-size: 9.5px; font-weight: 800; color: #FFB703; margin-bottom: 0;">
                   <input type="checkbox" id="chkSilenceCutEnable" checked style="accent-color: #FFB703; width: 13px; height: 13px;">
@@ -1284,10 +1908,10 @@
               </div>
               <div style="display: flex; align-items: center; justify-content: space-between; gap: 4px; font-size: 9px; color: #94A3B8; margin-bottom: 3px;">
                 <span class="talk11-help-title" data-tooltip="Độ nhạy cắt: Chọn mức độ cắt bỏ tiếng lấy hơi và khoảng lặng giữa các câu">Độ nhạy cắt:</span>
-                <select id="selectSilenceSensitivity" class="form-control" style="font-size: 8.5px; font-weight: 700; color: #FFB703; background: #0A1124; padding: 1px 4px; max-width: 170px;">
-                  <option value="tight">⚡ Siêu Gọn (Cắt sạch lấy hơi & nghỉ >0.18s)</option>
-                  <option value="standard" selected>🎯 Tiêu Chuẩn (Cắt lấy hơi & lặng >0.25s)</option>
-                  <option value="relaxed">🍃 Tự Nhiên (Chỉ cắt khoảng lặng dài >0.40s)</option>
+                <select id="selectSilenceSensitivity" class="form-control" style="font-size: 8.5px; font-weight: 700; color: #FFB703; background: #0A1124; padding: 1px 4px; max-width: 175px;">
+                  <option value="tight">⚡ Siêu Gọn (Lặng >0.60s • Đệm 200ms)</option>
+                  <option value="standard" selected>🎯 Tiêu Chuẩn Truyền Hình (Lặng >0.75s • Đệm 250ms - Khuyên Dùng)</option>
+                  <option value="relaxed">🍃 Êm Dịu Tự Nhiên (Lặng >1.00s • Đệm 300ms)</option>
                 </select>
               </div>
               <div id="silenceCutReportBox" style="font-size: 8.5px; color: #34D399; line-height: 1.3; background: rgba(16,185,129,0.1); border-radius: 4px; padding: 2px 5px;">
@@ -1347,7 +1971,7 @@
               </div>
 
               <!-- Thanh trạng thái tiến trình xử lý AI -->
-              <div id="aiProcessStatusBox" style="display: none; background: rgba(15, 23, 42, 0.9); border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 6px; padding: 6px 8px; font-size: 10.5px;">
+              <div id="aiProcessStatusBox" style="display: none; background: rgba(38, 44, 60, 0.85); border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 6px; padding: 6px 8px; font-size: 10.5px;">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
                   <span id="aiProcessStatusText" style="color: #67E8F9; font-weight: 700;">Đang xử lý...</span>
                   <span id="aiProcessStatusSpinner" style="color: #38BDF8;">⏳</span>
@@ -1358,7 +1982,7 @@
               </div>
 
               <!-- BẢNG SO SÁNH SONG NGỮ (EN -> VI) KHI ĐÃ NHẬN DIỆN VÀ DỊCH -->
-              <div id="aiBilingualReviewBox" style="display: none; background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 6px; padding: 6px; flex-direction: column; gap: 4px;">
+              <div id="aiBilingualReviewBox" style="display: none; background: rgba(38, 44, 60, 0.85); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 6px; padding: 6px; flex-direction: column; gap: 4px;">
                 <div style="display: flex; justify-content: space-between; align-items: center; font-size: 10px; color: #38BDF8; font-weight: 700;">
                   <span>📋 Kịch Bản Song Ngữ (<span id="aiBilingualCount">0</span> câu):</span>
                   <button type="button" class="btn btn-secondary" id="btnApplyAiSubtitlesToTimeline" style="padding: 2px 6px; font-size: 9.5px; background: #0284C7; color: white; border: none; border-radius: 4px; font-weight: 700;">
@@ -1371,18 +1995,21 @@
               </div>
 
               <!-- TÁC VỤ 2: TÙY CHỈNH LỒNG TIẾNG THỜI SỰ FACEBOOK -->
-              <div style="background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 6px; padding: 7px; display: flex; flex-direction: column; gap: 5px;">
+              <div style="background: rgba(38, 44, 60, 0.85); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 6px; padding: 7px; display: flex; flex-direction: column; gap: 5px;">
                 <div style="display: flex; align-items: center; justify-content: space-between; font-size: 10px;">
                   <span style="font-weight: 700; color: #F1F5F9;">🎙️ Giọng BTV Thời Sự AI:</span>
-                  <select id="selectAiDubVoice" style="font-size: 9.5px; padding: 2px 4px; background: #070D1E; color: #38BDF8; border: 1px solid rgba(56,189,248,0.4); border-radius: 4px; outline: none;">
+                  <select id="selectAiDubVoice" style="font-size: 9.5px; padding: 2px 4px; background: #1c202e; color: #38BDF8; border: 1px solid rgba(56,189,248,0.4); border-radius: 4px; outline: none;">
                     <option value="nam_minh" selected>👨 BTV Nam Minh (Thời Sự VTV - Trầm Ấm)</option>
                     <option value="hoai_my">👩 BTV Hoài My (Thuyết Minh - Truyền Cảm)</option>
+                    <option value="en_jenny">🇺🇸 BTV Jenny (English US - Phát thanh viên)</option>
+                    <option value="en_guy">🇺🇸 BTV Guy (English US - Nam Thời Sự)</option>
+                    <option value="en_sonia">🇬🇧 BTV Sonia (English UK - BBC News)</option>
                   </select>
                 </div>
 
                 <div style="display: flex; align-items: center; justify-content: space-between; gap: 4px; font-size: 9.5px; color: #94A3B8;">
                   <span>⏩ Tốc độ nói:</span>
-                  <select id="selectAiDubSpeed" style="font-size: 9px; padding: 1px 4px; background: #070D1E; color: #F1F5F9; border: 1px solid rgba(255,255,255,0.2); border-radius: 4px; outline: none;">
+                  <select id="selectAiDubSpeed" style="font-size: 9px; padding: 1px 4px; background: #1c202e; color: #F1F5F9; border: 1px solid rgba(255,255,255,0.2); border-radius: 4px; outline: none;">
                     <option value="+0%" selected>Chuẩn (1.0x - Thời sự truyền hình)</option>
                     <option value="+10%">Nhanh nhẹn (+10% - Facebook Video)</option>
                     <option value="+20%">Rất nhanh (+20% - Facebook Reels)</option>
@@ -1394,7 +2021,7 @@
 
                 <!-- Nút tạo toàn bộ giọng lồng tiếng -->
                 <div style="display: flex; gap: 4px; margin-top: 2px;">
-                  <button type="button" class="btn btn-secondary" id="btnGenerateAiDubbingTrack" style="flex: 1; padding: 5px 6px; font-size: 10px; font-weight: 800; background: linear-gradient(135deg, rgba(255, 107, 0, 0.25), rgba(245, 158, 11, 0.25)); color: #FF8A00; border: 1px solid rgba(255, 107, 0, 0.5); border-radius: 5px; display: flex; align-items: center; justify-content: center; gap: 4px;" title="Tạo file đọc tiếng Việt đồng bộ cho video">
+                  <button type="button" class="btn btn-secondary" id="btnGenerateAiDubbingTrack" style="flex: 1; padding: 5px 6px; font-size: 10px; font-weight: 800; background: linear-gradient(135deg, rgba(255, 107, 0, 0.25), rgba(245, 158, 11, 0.25)); color: #FF8A00; border: 1px solid rgba(255, 107, 0, 0.5); border-radius: 5px; display: flex; align-items: center; justify-content: center; gap: 4px;" title="Tạo file đọc tiếng Việt hoặc tiếng Anh đồng bộ cho video">
                     <span>🔊 Lồng Tiếng AI Toàn Bộ Bản Tin</span>
                   </button>
                 </div>
@@ -1412,8 +2039,47 @@
                 </div>
               </div>
 
-              <!-- TÁC VỤ 3: PRESET TỐI ƯU ĐĂNG FACEBOOK (REELS 9:16 & FEED 16:9) -->
-              <div style="background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 6px; padding: 7px; display: flex; flex-direction: column; gap: 4px;">
+              <!-- TÁC VỤ 3: CÔNG NGHỆ HAIZFLOW - AUDIO DUCKING & 9:16 BLUR BACKGROUND -->
+              <div style="background: rgba(38, 44, 60, 0.85); border: 1.5px solid rgba(0, 229, 212, 0.35); border-radius: 6px; padding: 7px; display: flex; flex-direction: column; gap: 6px;">
+                <div style="display: flex; align-items: center; justify-content: space-between;">
+                  <span style="font-size: 10px; font-weight: 800; color: #00E5D4; display: flex; align-items: center; gap: 4px;">
+                    <span>⚡</span> <span>Công Nghệ HaizFlow (Ducking & Framing)</span>
+                  </span>
+                  <span style="font-size: 8.5px; background: rgba(0, 229, 212, 0.15); color: #00E5D4; padding: 1px 5px; border-radius: 4px; border: 1px solid rgba(0, 229, 212, 0.3);">v1.0.3 Cloned</span>
+                </div>
+
+                <!-- Audio Ducking Level -->
+                <div style="display: flex; align-items: center; justify-content: space-between; font-size: 9.5px; color: #CBD5E1;">
+                  <span>🎚️ Tự giảm nhạc nền (Ducking):</span>
+                  <div style="display: flex; align-items: center; gap: 4px;">
+                    <select id="selectHaizflowDuckingDb" style="font-size: 9px; padding: 1px 4px; background: #1c202e; color: #00E5D4; border: 1px solid rgba(0,229,212,0.4); border-radius: 4px; outline: none;">
+                      <option value="-8">-8 dB (Nhẹ)</option>
+                      <option value="-14" selected>-14 dB (Chuẩn HaizFlow)</option>
+                      <option value="-18">-18 dB (Rõ lời)</option>
+                      <option value="-24">-24 dB (Tối đa)</option>
+                    </select>
+                    <button type="button" class="btn btn-secondary" id="btnApplyHaizflowDucking" style="padding: 2px 6px; font-size: 9px; color: #00E5D4; border-color: rgba(0,229,212,0.4); font-weight: 700;" title="Tự giảm nhạc nền khi BTV lên tiếng">
+                      ⚡ Hòa Âm
+                    </button>
+                  </div>
+                </div>
+
+                <!-- 9:16 Video Reframing (Blur Background / Center Crop) -->
+                <div style="display: flex; flex-direction: column; gap: 4px; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 5px;">
+                  <div style="font-size: 9.5px; color: #94A3B8;">Khung hình đầu ra chuẩn Reels / TikTok:</div>
+                  <div style="display: flex; gap: 4px;">
+                    <button type="button" class="btn btn-secondary" id="btnHaizflowBlurBg916" style="flex: 1; padding: 3px 4px; font-size: 9px; font-weight: 700; color: #38BDF8; border-color: rgba(56, 189, 248, 0.4); background: rgba(56, 189, 248, 0.1);" title="Giữ trọn video 16:9 ở giữa khung 1080x1920, lấp khoảng trống bằng nền mờ">
+                      ✨ Nền Mờ 9:16 (Blur BG)
+                    </button>
+                    <button type="button" class="btn btn-secondary" id="btnHaizflowCrop916" style="flex: 1; padding: 3px 4px; font-size: 9px; font-weight: 700; color: #F59E0B; border-color: rgba(245, 158, 11, 0.4); background: rgba(245, 158, 11, 0.1);" title="Phóng to đầy khung 1080x1920">
+                      ✂️ Phóng Đầy 9:16 (Crop)
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- TÁC VỤ 4: PRESET TỐI ƯU ĐĂNG FACEBOOK (REELS 9:16 & FEED 16:9) -->
+              <div style="background: rgba(38, 44, 60, 0.85); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 6px; padding: 7px; display: flex; flex-direction: column; gap: 4px;">
                 <div style="font-size: 9.5px; font-weight: 700; color: #F59E0B; display: flex; align-items: center; gap: 4px;">
                   <span>🎯 Preset Chuẩn Facebook (Tối Ưu Xem Tắt Âm):</span>
                 </div>
@@ -1442,7 +2108,7 @@
           </div>
 
           <!-- Điều khiển vị trí phụ đề (Di chuyển) -->
-          <div style="background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 6px; padding: 7px; display: flex; flex-direction: column; gap: 6px; margin-top: 5px;">
+          <div style="background: rgba(38, 44, 60, 0.85); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 6px; padding: 7px; display: flex; flex-direction: column; gap: 6px; margin-top: 5px;">
             <div style="display: flex; align-items: center; justify-content: space-between; font-size: 10.5px; font-weight: 700; color: #F1F5F9;">
               <span>📍 Vị trí hiển thị:</span>
               <div style="display: flex; gap: 3px;">
@@ -1494,7 +2160,7 @@
           </div>
 
           <!-- CHẾ ĐỘ HIỂN THỊ PHỤ ĐỀ: DẠNG VĂN BẢN CUỘN / DẠNG 11 THẺ CÂU / KHO TRANSCRIPT -->
-          <div style="display: flex; gap: 3px; margin-top: 6px; background: rgba(15,23,42,0.85); padding: 3px; border-radius: 7px; border: 1px solid rgba(56,189,248,0.25);">
+          <div style="display: flex; gap: 3px; margin-top: 6px; background: rgba(38, 44, 60, 0.85); padding: 3px; border-radius: 7px; border: 1px solid rgba(56,189,248,0.25);">
             <button type="button" class="btn-sub-view-tab active" id="btnSubTabScrollText" style="flex: 1; padding: 4px 4px; font-size: 10px; font-weight: 800; border-radius: 5px; border: none; cursor: pointer; background: linear-gradient(135deg, #0284C7, #0369A1); color: white; display: flex; align-items: center; justify-content: center; gap: 3px;">
               <span>📜</span> Văn Bản Cuộn
             </button>
@@ -1507,11 +2173,11 @@
           <!-- VIEW 1: VĂN BẢN CUỘN (DỄ DÀNG COPY & TẢI FILE LÊN) -->
           <div id="subScrollTextView" style="display: flex; flex-direction: column; gap: 6px; margin-top: 6px;">
             <!-- Hàng chọn nhanh bản tin từ kho -->
-            <div style="display: flex; align-items: center; justify-content: space-between; gap: 4px; font-size: 10px; background: rgba(15,23,42,0.65); padding: 4px 6px; border-radius: 6px; border: 1px solid rgba(56,189,248,0.2);">
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 4px; font-size: 10px; background: rgba(38, 44, 60, 0.85); padding: 4px 6px; border-radius: 6px; border: 1px solid rgba(56,189,248,0.2);">
               <span style="color: #67E8F9; font-weight: 700; white-space: nowrap; display: flex; align-items: center; gap: 3px;">
                 <span>⚡</span> Bản tin mẫu:
               </span>
-              <select id="selectQuickTranscriptPreset" style="flex: 1; min-width: 130px; font-size: 9.5px; padding: 2px 4px; background: #070D1E; color: #38BDF8; border: 1px solid rgba(56,189,248,0.4); border-radius: 4px; outline: none;">
+              <select id="selectQuickTranscriptPreset" style="flex: 1; min-width: 130px; font-size: 9.5px; padding: 2px 4px; background: #1c202e; color: #38BDF8; border: 1px solid rgba(56,189,248,0.4); border-radius: 4px; outline: none;">
                 <!-- Populated by JS -->
               </select>
               <button type="button" class="btn btn-secondary" id="btnQuickLoadPresetFromSelect" style="padding: 2px 6px; font-size: 9.5px; color: #38BDF8;" title="Nạp kịch bản được chọn vào văn bản">Nạp</button>
@@ -1537,13 +2203,16 @@
                 <button type="button" class="btn btn-secondary" id="btnExportTxtCurrent" style="padding: 2px 6px; font-size: 9.5px; color: #67E8F9; border-color: rgba(103,232,249,0.4);" title="Tải file văn bản thuần .TXT">
                   📄 Xuất .TXT
                 </button>
+                <button type="button" class="btn btn-secondary" id="btnTranslateScrollSubs" style="padding: 2px 6px; font-size: 9.5px; color: #FBBF24; border-color: rgba(251,191,36,0.4);" title="Dịch toàn bộ nội dung sang tiếng Việt">
+                  🌐 Dịch EN→VI
+                </button>
                 
               </div>
             </div>
 
             <!-- Vùng Textarea cuộn mượt mà -->
             <div style="position: relative;">
-              <textarea id="subtitlesScrollTextarea" rows="7" style="width: 100%; max-height: 220px; min-height: 140px; background: #070D1E; border: 1.5px solid rgba(56, 189, 248, 0.4); border-radius: 7px; color: #F8FAFC; padding: 8px 10px; font-size: 11px; line-height: 1.6; resize: vertical; outline: none; font-family: 'Be Vietnam Pro', sans-serif;" placeholder="Nhập, dán hoặc kéo thả file văn bản .txt, .srt vào đây..."></textarea>
+              <textarea id="subtitlesScrollTextarea" rows="7" style="width: 100%; max-height: 220px; min-height: 140px; background: #1c202e; border: 1.5px solid rgba(56, 189, 248, 0.4); border-radius: 7px; color: #F8FAFC; padding: 8px 10px; font-size: 11px; line-height: 1.6; resize: vertical; outline: none; font-family: 'Be Vietnam Pro', sans-serif;" placeholder="Nhập, dán hoặc kéo thả file văn bản .txt, .srt vào đây..."></textarea>
             </div>
 
             <!-- Footer thống kê & Nút Áp Dụng -->
@@ -1556,9 +2225,7 @@
                 ⚡ Áp Dụng Vào Phụ Đề
               </button>
             </div>
-            <div style="font-size: 9.5px; color: #64748B; line-height: 1.4;">
-              💡 <em>Mẹo: Bạn có thể copy toàn bộ, kéo thả file <b>.txt / .srt</b> vào đây hoặc bấm <b>📚 Kho Transcript</b> ở trên để tải thêm nhiều bản tin!</em>
-            </div>
+            
           </div>
 
           <!-- VIEW 2: 11 THẺ PHỤ ĐỀ (CÓ THANH CUỘN & CÂN CHỈNH GIÂY) -->
@@ -1568,6 +2235,7 @@
               <div style="display: flex; align-items: center; gap: 3px;">
                 <button type="button" class="btn btn-secondary" id="btnOpenAutoScriptModal" style="padding: 1px 7px; font-size: 9.5px; color: #F59E0B; border-color: rgba(245,158,11,0.4); font-weight: 700;" title="Dán kịch bản hoặc bài báo để tự động chia 11 câu phụ đề">📝 Kịch Bản</button>
                 <button type="button" class="btn btn-secondary" id="btnAutoGenerateSubsFromVideo" style="padding: 1px 7px; font-size: 9.5px; color: #38BDF8; border-color: rgba(56,189,248,0.4); font-weight: 700;" title="Tự động nhận diện giọng nói bé và tạo phụ đề chuẩn">🎙️ Tự Tạo Sub</button>
+                <button type="button" class="btn btn-secondary" id="btnTranslateExistingSubs" style="padding: 1px 7px; font-size: 9.5px; color: #FBBF24; border-color: rgba(251,191,36,0.4); font-weight: 700;" title="Dịch danh sách phụ đề hiện có sang tiếng Việt">🌐 Dịch EN→VI</button>
                 <label class="btn btn-secondary" style="padding: 1px 6px; font-size: 9.5px; cursor: pointer; color: #34D399; border-color: rgba(52,211,153,0.4); margin-bottom: 0;" title="Nhập file phụ đề .srt hoặc .vtt từ máy tính">
                   📥 Nạp .SRT/.VTT
                   <input type="file" id="inputDirectSrtVtt" accept=".srt,.vtt,.txt" style="display: none;">
@@ -1616,7 +2284,7 @@
             <div style="display: flex; align-items: center; gap: 6px;">
               <span style="font-size: 16px;">🌸</span>
               <div>
-                <div style="font-size: 10px; font-weight: 800; color: #F472B6;">CÔNG NGHỆ LÀM ĐẸP CHUẨN XINGTU • WINK • HYPIC • EPIC</div>
+                <div style="font-size: 10px; font-weight: 800; color: #F472B6;">Làm đẹp AI</div>
                 <div style="font-size: 8.5px; color: #94A3B8;">Khóa thông minh khuôn mặt, trắng sáng da rực rỡ, không làm mờ áo hay bợt mắt</div>
               </div>
             </div>
@@ -1624,7 +2292,7 @@
           </div>
 
           <!-- Preset làm đẹp 1 chạm -->
-          <div style="background: rgba(10, 16, 30, 0.7); border-radius: 6px; padding: 6px 8px; margin-top: 5px; border: 1px solid rgba(255,255,255,0.08);">
+          <div style="background: rgba(10, 16, 30, 0.7); border-radius: 6px; padding: 6px 8px; margin-top: 5px; border: 1px solid rgba(255,255,255,0.16);">
             <div style="font-size: 10px; font-weight: 700; color: #38BDF8; margin-bottom: 4px;">👑 Preset Làm Đẹp Nhanh:</div>
             <div style="display: flex; gap: 3px; overflow-x: auto; padding-bottom: 2px;" id="beautyPresetPills">
               <button type="button" class="btn-tint-pill active" data-beauty="warm">🎥 Tự Nhiên CapCut</button>
@@ -1646,7 +2314,7 @@
 
             <!-- Face Brighten -->
             <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 10px; color: #94A3B8;">
-              <span style="min-width: 95px; font-weight: 700; color: #FDE047;" title="Kỹ thuật Xingtu: Tăng sáng khuôn mặt tự nhiên, cứu sáng khi quay phòng tối">💡 Tăng sáng khuôn mặt:</span>
+              <span style="min-width: 95px; font-weight: 700; color: #FDE047;" title="Kỹ thuật Xingtu: Tăng sáng khuôn mặt tự nhiên, cứu sáng khi quay phòng tối">🌟 Tăng sáng khuôn mặt:</span>
               <input type="range" class="range-slider" id="sliderBeautyFaceBrighten" min="0" max="100" value="20" step="5" style="accent-color: #FBBF24; flex: 1;">
               <span id="valBeautyFaceBrighten" style="font-family: monospace; font-size: 9.5px; color: #FBBF24; min-width: 32px; text-align: right; font-weight: 800;">20%</span>
             </div>
@@ -1660,7 +2328,7 @@
 
             <!-- Brightness -->
             <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 10px; color: #94A3B8;">
-              <span style="min-width: 95px;" title="Nâng sáng tổng thể tự nhiên">💡 Độ sáng chung:</span>
+              <span style="min-width: 95px;" title="Nâng sáng tổng thể tự nhiên">Độ sáng chung:</span>
               <input type="range" class="range-slider" id="sliderBeautyBright" min="80" max="150" value="102" step="2" style="accent-color: #FBBF24; flex: 1;">
               <span id="valBeautyBright" style="font-family: monospace; font-size: 9.5px; color: #FBBF24; min-width: 32px; text-align: right;">102%</span>
             </div>
@@ -1697,9 +2365,18 @@
             <div style="display: flex; align-items: center; justify-content: space-between; background: rgba(251,191,36,0.08); padding: 4px 6px; border-radius: 4px; border: 1px solid rgba(251,191,36,0.2); margin-top: 2px;">
               <label style="cursor: pointer; display: flex; align-items: center; gap: 4px; font-size: 9.5px; font-weight: 700; color: #FDE047; margin-bottom: 0;">
                 <input type="checkbox" id="chkBrtAutoLighting" checked style="accent-color: #F59E0B; width: 12px; height: 12px;">
-                <span>💡 Tự Kéo Sáng (Auto-Exposure Lift)</span>
+                <span>Tự Kéo Sáng (Auto-Exposure)</span>
               </label>
               <span style="font-size: 8px; color: #94A3B8;">Cân bằng phòng tối</span>
+            </div>
+
+            <!-- HMcapcutauto Film Grain Option in Pillar 4 -->
+            <div style="display: flex; align-items: center; justify-content: space-between; background: rgba(255,107,0,0.08); padding: 4px 6px; border-radius: 4px; border: 1px solid rgba(255,107,0,0.25); margin-top: 4px;">
+              <label style="cursor: pointer; display: flex; align-items: center; gap: 4px; font-size: 9.5px; font-weight: 700; color: #FFB703; margin-bottom: 0;">
+                <input type="checkbox" id="chkBeautyFilmGrain" checked style="accent-color: #FF6B00; width: 12px; height: 12px;">
+                <span>🎞️ Hạt Phim Điện Ảnh (HMcapcutauto Grain)</span>
+              </label>
+              <span style="font-size: 8px; color: #FDBA74;">ProRes 4444</span>
             </div>
           </div>
         </div>
@@ -1786,7 +2463,7 @@
             </div>
 
             <!-- TV BORDER COLOR & RADIUS & THICKNESS / NONE -->
-            <div style="margin-top: 6px; background: rgba(8, 14, 28, 0.75); border: 1px solid rgba(255, 107, 0, 0.25); border-radius: 6px; padding: 6px 8px; display: flex; flex-direction: column; gap: 5px;">
+            <div style="margin-top: 6px; background: rgba(38, 44, 60, 0.85); border: 1px solid rgba(255, 107, 0, 0.25); border-radius: 6px; padding: 6px 8px; display: flex; flex-direction: column; gap: 5px;">
               <div style="display: flex; align-items: center; justify-content: space-between;">
                 <label style="font-size: 10px; font-weight: 800; color: #FFB703; margin-bottom: 0; display: flex; align-items: center; gap: 4px;">
                   <span>🎨</span> Màu Viền LED TV:
@@ -1803,7 +2480,7 @@
 
               <!-- Độ Dày & Rực Rỡ Viền LED -->
               <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 10px; color: #94A3B8;">
-                <span style="min-width: 95px; font-weight: 700; color: #CBD5E1;">💡 Độ dày & Sáng LED:</span>
+                <span style="min-width: 95px; font-weight: 700; color: #CBD5E1;">Độ dày & Sáng LED:</span>
                 <input type="range" id="inputTvBorderWidth" min="0" max="10" value="4" step="1" class="range-slider" style="width: 100%; accent-color: #FF6B00;">
                 <span id="labelTvWidthVal" style="font-family: monospace; font-size: 9.5px; color: #FFB703; min-width: 38px; text-align: right; font-weight: 800;">4px (Rõ)</span>
               </div>
@@ -1857,8 +2534,7 @@
               <span style="font-size: 16px;">🪄</span>
               <div>
                 <div style="font-size: 10px; font-weight: 800; color: #38BDF8;">LAYER SANDWICH 3D & MAGIC TRANSFORM</div>
-                <div style="font-size: 8.5px; color: #94A3B8;">Kỹ thuật tách vật thể & kẹp lớp nhân vật giữa nền và bàn từ Canva Pro, Premiere & CapCut</div>
-              </div>
+                              </div>
             </div>
             <span style="font-size: 8.5px; font-weight: 800; background: rgba(14, 165, 233, 0.25); color: #7DD3FC; padding: 2px 6px; border-radius: 8px;">Layer Sandwich</span>
           </div>
@@ -1880,10 +2556,6 @@
               </div>
             </div>
 
-            <div style="font-size: 8.5px; color: #94A3B8; line-height: 1.35;">
-              Lớp 0: Nền trường quay ➔ Lớp 1: Nhân vật bé đứng/ngồi ➔ Lớp 2: Bàn bản tin thời sự che phía trước tạo chiều sâu trường quay 3D thật 100%.
-            </div>
-
             <!-- Slider độ cao bàn -->
             <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 10px; color: #CBD5E1;">
               <span style="min-width: 95px; font-weight: 700;">↕️ Độ cao bàn:</span>
@@ -1903,9 +2575,7 @@
               </button>
             </div>
 
-            <div style="background: rgba(245, 158, 11, 0.08); border: 1px dashed rgba(245, 158, 11, 0.3); border-radius: 6px; padding: 5px 8px; font-size: 8.5px; color: #FDE68A; line-height: 1.4;">
-              💡 <b>Kéo thả trực tiếp trên khung Preview:</b> Bấm giữ & kéo TV, khung Google Meet hoặc Host để di chuyển vị trí. Kéo 4 góc chấm tròn để phóng to / thu nhỏ như Canva & CapCut!
-            </div>
+            
 
             <!-- Tọa độ và kích thước nhân vật -->
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; font-size: 9.5px; color: #94A3B8;">
@@ -1950,16 +2620,25 @@
 
         <div class="section-collapsible-body collapsed" id="bodyHeadline">
           <!-- TÙY CHỌN VIỀN & THANH TIÊU ĐỀ TV (TRÁNH XẾP LỚP) -->
-          <div style="background: rgba(15, 23, 42, 0.65); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 7px; padding: 7px 9px; margin-bottom: 7px; display: flex; flex-direction: column; gap: 5px;">
+          <div style="background: rgba(38, 44, 60, 0.85); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 7px; padding: 7px 9px; margin-bottom: 7px; display: flex; flex-direction: column; gap: 5px;">
             <div style="display: flex; align-items: center; justify-content: space-between; font-size: 10.5px; font-weight: 800; color: #38BDF8;">
               <span>🎛️ KIỂU VIỀN & THANH TIÊU ĐỀ TV:</span>
             </div>
             
             <div class="form-group" style="margin-bottom: 0;">
-              <select id="selectBannerStyle" class="form-control" style="font-size: 10.5px; font-weight: 700; background: #070D1E; border: 1px solid rgba(56,189,248,0.4); color: #F8FAFC; border-radius: 5px; padding: 4px 6px;">
+              <select id="selectBannerStyle" class="form-control" style="font-size: 10.5px; font-weight: 700; background: #1c202e; border: 1px solid rgba(56,189,248,0.4); color: #F8FAFC; border-radius: 5px; padding: 4px 6px;">
                 <option value="docked_inside" selected>✨ Gắn Trong Màn Hình (Chuẩn VTV • Gọn Gàng • Không Xếp Lớp)</option>
                 <option value="clean_below">🏷️ Nằm Dưới Màn Hình (Căn Chỉnh Sạch Đẹp)</option>
                 <option value="hide_banner">🚫 Xóa Hoàn Toàn Thanh Tiêu Đề & Viền Đáy</option>
+              </select>
+            </div>
+
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 4px;">
+              <span style="font-size: 10px; font-weight: 800; color: #FFB703;">📏 CỠ THANH TIÊU ĐỀ:</span>
+              <select id="selectBannerScale" class="form-control" style="font-size: 10px; font-weight: 800; color: #F59E0B; background: #0F172A; width: auto; padding: 2px 6px; border: 1px solid rgba(245,158,11,0.4); border-radius: 4px;" title="Điều chỉnh kích thước thanh tiêu đề bản tin">
+                <option value="1.0">Vừa (100%)</option>
+                <option value="1.35" selected>🔥 Lớn Rõ Nét (135% - Chuẩn VTV)</option>
+                <option value="1.6">⚡ Cực Đại (160% - Siêu Nổi Bật)</option>
               </select>
             </div>
 
@@ -1976,7 +2655,7 @@
           </div>
 
           <!-- BỘ CHỌN & QUẢN LÝ PHÔNG CHỮ BẢN TIN (TYPOGRAPHY & SOCIAL MEDIA FONTS) -->
-          <div style="background: rgba(15, 23, 42, 0.75); border: 1.5px solid rgba(255, 107, 0, 0.35); border-radius: 7px; padding: 7px 9px; margin-bottom: 7px;">
+          <div style="background: rgba(38, 44, 60, 0.85); border: 1.5px solid rgba(255, 107, 0, 0.35); border-radius: 7px; padding: 7px 9px; margin-bottom: 7px;">
             <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 5px;">
               <div style="display: flex; align-items: center; gap: 5px; font-size: 10.5px; font-weight: 800; color: #FFB703;">
                 <span>🔤</span>
@@ -2001,10 +2680,7 @@
               </label>
             </div>
 
-            <div style="display: flex; align-items: center; justify-content: space-between; font-size: 9px; color: #94A3B8;">
-              <span>💡 Hỗ trợ kéo thả file font .ttf, .otf, .woff vào trang</span>
-              
-            </div>
+            
             <div id="customFontsBadgeContainer" style="display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px;">
               <!-- Danh sách badge các font tự tải lên -->
             </div>
@@ -2042,7 +2718,7 @@
           </div>
 
           <!-- 3. THẺ NHẬN DIỆN HỌC VIÊN / BIÊN TẬP VIÊN (LOWER-THIRD BADGE) -->
-          <div style="background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(255, 107, 0, 0.3); border-radius: 7px; padding: 7px 9px; margin-bottom: 6px;">
+          <div style="background: rgba(38, 44, 60, 0.85); border: 1px solid rgba(255, 107, 0, 0.3); border-radius: 7px; padding: 7px 9px; margin-bottom: 6px;">
             <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px;">
               <label style="cursor: pointer; display: flex; align-items: center; gap: 5px; font-size: 10.5px; font-weight: 800; color: #FFB703;">
                 <input type="checkbox" id="chkShowAnchorCard" checked style="accent-color: #FF6B00; width: 13px; height: 13px;">
@@ -2056,7 +2732,7 @@
 
             <div style="display: flex; gap: 5px; margin-top: 4px;">
               <input type="text" class="form-control" id="inputAnchorName" value="MINH THÀNH" placeholder="Tên học viên (VD: MINH THÀNH)..." style="font-size: 10.5px; font-weight: 800; color: #FFB703; flex: 1;">
-              <input type="text" class="form-control" id="inputAnchorTitle" value="PHÓNG VIÊN NHÍ TALK11" placeholder="Chức danh / Lớp..." style="font-size: 10px; font-weight: 700; color: #CBD5E1; flex: 1.2;">
+              <input type="text" class="form-control" id="inputAnchorTitle" value="BIÊN TẬP VIÊN NHÍ TALK11" placeholder="Chức danh / Lớp..." style="font-size: 10px; font-weight: 700; color: #CBD5E1; flex: 1.2;">
             </div>
           </div>
 
@@ -2071,48 +2747,78 @@
       </div>
     </div>
     </div>
+    <!-- THANH CO GIÃN NGANG (GIỮA HÀNG TRÊN VÀ TIMELINE DƯỚI) -->
+    <div class="capcut-resizer-row" id="resizerTopBottom" title="Kéo chuột lên/xuống để co giãn chiều cao Timeline (Nhấp đúp để đặt lại)">
+      <div class="resizer-row-handle"></div>
+    </div>
     <!-- CAPCUT BOTTOM ROW: TIMELINE TOÀN BỘ CHIỀU NGANG MÀN HÌNH (100% WIDTH) -->
     <div class="capcut-bottom-row" id="capcutBottomTimeline">
       <div class="timeline-panel" id="bottomTimelinePanel">
         <div class="timeline-toolbar">
-          <div style="display: flex; align-items: center; gap: 8px;">
-            <button type="button" class="btn btn-primary" id="btnTimelinePlayPause" style="padding: 4px 10px; font-size: 11.5px;">
+          <!-- Left: Play/Pause, 0s, Timecode, Duration -->
+          <div style="display: flex; align-items: center; gap: 6px;">
+            <button type="button" class="btn btn-primary" id="btnTimelinePlayPause" style="padding: 4px 10px; font-size: 11.5px;" title="Phát / Tạm Dừng (Phím Space)">
               <span id="playPauseIcon">⏸️</span> <span id="playPauseText">Tạm Dừng</span>
             </button>
-            <button type="button" class="btn btn-secondary" id="btnTimelineRestart" style="padding: 4px 8px; font-size: 11px;">
+            <button type="button" class="btn btn-secondary" id="btnTimelineRestart" style="padding: 4px 8px; font-size: 11px;" title="Về 0s (Home / Shift+R)">
               🔄 Về 0s
             </button>
-            <span id="playbackTimeDisplay" style="font-family: 'JetBrains Mono', monospace; font-size: 12.5px; font-weight: 800; color: #FFB703; margin-left: 6px;">
+            <span id="playbackTimeDisplay" style="font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 800; color: #FFB703; margin-left: 2px;">
               00:00.0 / 01:00.0
             </span>
-            <div style="display: inline-flex; align-items: center; gap: 3px; font-size: 11px; color: #94A3B8; background: rgba(7, 13, 30, 0.85); padding: 2px 6px; border-radius: 5px; border: 1px solid rgba(255, 107, 0, 0.3);" title="Tùy chỉnh tổng thời lượng trường quay">
+            <div style="display: inline-flex; align-items: center; gap: 3px; font-size: 10.5px; color: #94A3B8; background: rgba(7, 13, 30, 0.85); padding: 2px 6px; border-radius: 5px; border: 1px solid rgba(255, 107, 0, 0.3);" title="Tùy chỉnh tổng thời lượng trường quay">
               <span>⏱️</span>
-              <input type="number" id="inputCustomTotalDuration" min="5" max="600" value="60" style="width: 42px; background: #0A1124; border: 1px solid rgba(255,107,0,0.5); color: #FFB703; border-radius: 4px; padding: 1px 3px; font-size: 11px; text-align: center; font-weight: 700; font-family: 'JetBrains Mono', monospace;">
+              <input type="number" id="inputCustomTotalDuration" min="5" max="600" value="60" style="width: 38px; background: #0A1124; border: 1px solid rgba(255,107,0,0.5); color: #FFB703; border-radius: 4px; padding: 1px 3px; font-size: 10.5px; text-align: center; font-weight: 700; font-family: 'JetBrains Mono', monospace;">
               <span>s</span>
             </div>
           </div>
 
-          <!-- NLE QUICK EDIT TOOLBAR (CAPCUT PC STYLE) -->
-          <div style="display: flex; align-items: center; gap: 5px;">
-            <button type="button" class="btn btn-secondary" id="btnTimelineAutoCutout" style="padding: 3px 9px; font-size: 11px; font-weight: 800; border-color: #10B981; color: #34D399; background: rgba(16, 185, 129, 0.2);" title="Bật/Tắt tự động tách nền AI chuẩn CapCut (Clip đang chọn)">
-              ✨ Tự Động Tách Nền (BẬT)
+          <!-- Center: CapCut PC Action Tools (Undo, Redo, Split, Delete, Snap, AI Cutout, Auto Match, Loop, Shortcuts) -->
+          <div style="display: flex; align-items: center; gap: 4px;">
+            <button type="button" class="btn btn-secondary" id="btnTimelineUndo" style="padding: 3px 7px; font-size: 11px;" title="Hoàn tác (Ctrl+Z)">
+              <span>↩️</span>
+            </button>
+            <button type="button" class="btn btn-secondary" id="btnTimelineRedo" style="padding: 3px 7px; font-size: 11px;" title="Làm lại (Ctrl+Y)">
+              <span>↪️</span>
             </button>
             
+            <div style="width: 1px; height: 16px; background: rgba(255,255,255,0.15); margin: 0 2px;"></div>
+
+            <button type="button" class="btn btn-secondary" id="btnTimelineSplit" style="padding: 3px 8px; font-size: 11px; font-weight: 800; color: #38BDF8; border-color: rgba(56,189,248,0.4);" title="Cắt clip tại con trỏ (Ctrl+B hoặc C)">
+              <span>✂️ Cắt</span>
+            </button>
+
+            <button type="button" class="btn btn-secondary" id="btnTimelineDelete" style="padding: 3px 8px; font-size: 11px; font-weight: 800; color: #F87171; border-color: rgba(239,68,68,0.4);" title="Xóa clip đang chọn (Del hoặc Backspace)">
+              <span>🗑️ Xóa</span>
+            </button>
+
+            <button type="button" class="btn btn-secondary active" id="btnTimelineSnap" style="padding: 3px 8px; font-size: 11px; font-weight: 700; color: #FBBF24; border-color: rgba(251,191,36,0.4);" title="Bật/Tắt Hút nam châm dính cạnh clip (Phím S)">
+              <span>🧲 Hút Dính</span>
+            </button>
+
+            <button type="button" class="btn btn-secondary" id="btnTimelineAutoCutout" style="padding: 3px 8px; font-size: 11px; font-weight: 800; border-color: #10B981; color: #34D399; background: rgba(16, 185, 129, 0.2);" title="Bật/Tắt tự động tách nền AI chuẩn CapCut">
+              <span>✨ Tách Nền</span>
+            </button>
             
             <button type="button" class="btn btn-secondary" id="btnTimelineAutoMatch" style="padding: 3px 8px; font-size: 11px; font-weight: 700; border-color: rgba(16, 185, 129, 0.4); color: #6EE7B7;" title="Tự động cân đối thời lượng các clip khớp thời gian tổng">
-              ⚡ Khớp Tự Động
+              <span>⚡ Khớp Đều</span>
             </button>
             
             <button type="button" class="btn btn-secondary" id="btnTimelineLoop" style="padding: 3px 7px; font-size: 11px; font-weight: 700; border-color: rgba(255, 107, 0, 0.3); color: #CBD5E1;" title="Bật/Tắt phát lặp lại video">
-              🔁 Lặp
+              <span>🔁 Lặp</span>
             </button>
-            
+
+            <button type="button" class="btn btn-secondary" id="btnTimelineShortcuts" style="padding: 3px 8px; font-size: 11px; font-weight: 700; color: #A78BFA; border-color: rgba(167,139,250,0.4);" title="Bảng tra cứu phím tắt CapCut (Phím ?)">
+              <span>⌨️ Phím Tắt</span>
+            </button>
           </div>
 
-          <div style="display: flex; align-items: center; gap: 6px;">
-            <span style="font-size: 11px; color: #94A3B8;">🔍 Zoom:</span>
-            <button type="button" class="btn btn-secondary" id="btnZoomOut" style="padding: 2px 7px;">-</button>
-            <button type="button" class="btn btn-secondary" id="btnZoomIn" style="padding: 2px 7px;">+</button>
+          <!-- Right: Zoom Slider & Fit -->
+          <div style="display: flex; align-items: center; gap: 4px;">
+            <button type="button" class="btn btn-secondary" id="btnZoomFit" style="padding: 2px 6px; font-size: 10px; color: #38BDF8;" title="Vừa khít toàn màn hình (Shift+Z)">↔️ Fit</button>
+            <span style="font-size: 10px; color: #94A3B8;">Zoom:</span>
+            <button type="button" class="btn btn-secondary" id="btnZoomOut" style="padding: 2px 6px; font-size: 11px;" title="Thu nhỏ (Ctrl + -)">-</button>
+            <button type="button" class="btn btn-secondary" id="btnZoomIn" style="padding: 2px 6px; font-size: 11px;" title="Phóng to (Ctrl + +)">+</button>
           </div>
         </div>
 
@@ -2179,10 +2885,8 @@
       </div>
 
     </div>
-
-
-    </div>
   </div>
+  </div> <!-- END TALK11 EDITOR SCREEN -->
 
   <!-- EXPORT PROGRESS MODAL -->
   <div class="modal-backdrop" id="exportModal">
@@ -2214,18 +2918,19 @@
         <button class="btn btn-secondary" id="btnCancelExport" style="flex: 1; justify-content: center;">Hủy Bỏ</button>
         <button class="btn btn-video" id="btnStopAndSaveNow" style="flex: 1; justify-content: center;">Lưu Ngay</button>
       </div>
+    </div>
   </div>
 
   <!-- CELEBRATION MODAL CHO PHỤ HUYNH & BTV NHÍ KHI XUẤT XONG -->
   <div class="modal-backdrop" id="celebrationModal">
-    <div class="modal-card" style="max-width: 480px; border: 2px solid #10B981; box-shadow: 0 10px 40px rgba(16, 185, 129, 0.4); text-align: center; background: linear-gradient(180deg, #0F172A 0%, #070D1E 100%);">
+    <div class="modal-card" style="max-width: 480px; border: 2px solid #10B981; box-shadow: 0 10px 40px rgba(16, 185, 129, 0.4); text-align: center; background: linear-gradient(180deg, #282f42 0%, #1e2434 100%);">
       <div style="font-size: 42px; margin-bottom: 6px;">🎉 🏆 🌟</div>
       <h3 style="font-size: 19px; font-weight: 900; color: #34D399; margin-bottom: 4px;">XUẤT BẢN TIN THÀNH CÔNG!</h3>
       <p style="font-size: 12px; color: #E2E8F0; margin-bottom: 12px;">
         Chúc mừng BTV Nhí <b id="celebStudentName" style="color: #FFB703;">MINH THÀNH</b> đã hoàn thành xuất sắc bản tin thời sự Talk11!
       </p>
 
-      <div style="background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 8px; padding: 10px; margin-bottom: 14px; text-align: left; font-size: 11px; line-height: 1.6;">
+      <div style="background: rgba(38, 44, 60, 0.85); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 8px; padding: 10px; margin-bottom: 14px; text-align: left; font-size: 11px; line-height: 1.6;">
         <div style="display: flex; justify-content: space-between; margin-bottom: 3px;">
           <span style="color: #94A3B8;">📁 Tên file:</span>
           <b id="celebFileName" style="color: #38BDF8; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">TALK11_News.mp4</b>
@@ -2333,6 +3038,245 @@
     </div>
   </div>
 
+  <!-- BẢNG TRA CỨU PHÍM TẮT CAPCUT PC CHUYÊN NGHIỆP -->
+  <div class="modal-backdrop" id="shortcutsModal">
+    <div class="modal-card" style="max-width: 680px; border: 2px solid #00E5D4; box-shadow: 0 10px 40px rgba(0, 229, 212, 0.4); background: linear-gradient(180deg, #252a39 0%, #1c202d 100%);">
+      <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,0.14); padding-bottom: 10px;">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <span style="background: linear-gradient(135deg, #00E5D4, #0284C7); color: white; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 900;">CapCut</span>
+          <h3 style="font-size: 16px; font-weight: 800; color: #FFFFFF; margin: 0;">BẢNG PHÍM TẮT DỰNG PHIM CHUẨN CAPCUT PC</h3>
+        </div>
+        <button type="button" class="btn btn-secondary" onclick="document.getElementById('shortcutsModal').classList.remove('show')" style="padding: 2px 8px; font-size: 11px;">✕</button>
+      </div>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; font-size: 11.5px;">
+        <!-- Nhóm 1: Cắt Dựng & Biên Tập -->
+        <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.16); border-radius: 6px; padding: 10px;">
+          <div style="font-weight: 800; color: #38BDF8; margin-bottom: 8px; display: flex; align-items: center; gap: 5px;">
+            <span>✂️</span> <span>BIÊN TẬP & CẮT CLIP</span>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 6px;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <span style="color: #CBD5E1;">Cắt clip tại con trỏ:</span>
+              <kbd style="background: #222228; border: 1px solid #444; border-radius: 3px; padding: 1px 6px; font-family: monospace; color: #38BDF8; font-weight: 700;">Ctrl + B / C</kbd>
+            </div>
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <span style="color: #CBD5E1;">Xóa clip đang chọn:</span>
+              <kbd style="background: #222228; border: 1px solid #444; border-radius: 3px; padding: 1px 6px; font-family: monospace; color: #F87171; font-weight: 700;">Del / Backspace</kbd>
+            </div>
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <span style="color: #CBD5E1;">Cắt đầu tới con trỏ (Trim L):</span>
+              <kbd style="background: #222228; border: 1px solid #444; border-radius: 3px; padding: 1px 6px; font-family: monospace; color: #FBBF24; font-weight: 700;">Q</kbd>
+            </div>
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <span style="color: #CBD5E1;">Cắt đuôi tới con trỏ (Trim R):</span>
+              <kbd style="background: #222228; border: 1px solid #444; border-radius: 3px; padding: 1px 6px; font-family: monospace; color: #FBBF24; font-weight: 700;">W</kbd>
+            </div>
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <span style="color: #CBD5E1;">Nhân bản clip (Duplicate):</span>
+              <kbd style="background: #222228; border: 1px solid #444; border-radius: 3px; padding: 1px 6px; font-family: monospace; color: #A78BFA; font-weight: 700;">Ctrl + D</kbd>
+            </div>
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <span style="color: #CBD5E1;">Đóng/mở Kịch bản & Sub:</span>
+              <kbd style="background: #222228; border: 1px solid #444; border-radius: 3px; padding: 1px 6px; font-family: monospace; color: #34D399; font-weight: 700;">T</kbd>
+            </div>
+          </div>
+        </div>
+
+        <!-- Nhóm 2: Phát Lại & Di Chuyển -->
+        <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.16); border-radius: 6px; padding: 10px;">
+          <div style="font-weight: 800; color: #34D399; margin-bottom: 8px; display: flex; align-items: center; gap: 5px;">
+            <span>🎬</span> <span>PHÁT LẠI & DI CHUYỂN</span>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 6px;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <span style="color: #CBD5E1;">Phát / Tạm dừng:</span>
+              <kbd style="background: #222228; border: 1px solid #444; border-radius: 3px; padding: 1px 6px; font-family: monospace; color: #34D399; font-weight: 700;">Space</kbd>
+            </div>
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <span style="color: #CBD5E1;">Tua lùi / Tiến 0.1s (1 frame):</span>
+              <kbd style="background: #222228; border: 1px solid #444; border-radius: 3px; padding: 1px 6px; font-family: monospace; color: #CBD5E1; font-weight: 700;">← / →</kbd>
+            </div>
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <span style="color: #CBD5E1;">Tua nhanh 1.0 giây:</span>
+              <kbd style="background: #222228; border: 1px solid #444; border-radius: 3px; padding: 1px 6px; font-family: monospace; color: #CBD5E1; font-weight: 700;">Shift + ← / →</kbd>
+            </div>
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <span style="color: #CBD5E1;">Nhảy điểm cắt Trước / Sau:</span>
+              <kbd style="background: #222228; border: 1px solid #444; border-radius: 3px; padding: 1px 6px; font-family: monospace; color: #CBD5E1; font-weight: 700;">↑ / ↓</kbd>
+            </div>
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <span style="color: #CBD5E1;">Về đầu 0s / Về cuối video:</span>
+              <kbd style="background: #222228; border: 1px solid #444; border-radius: 3px; padding: 1px 6px; font-family: monospace; color: #CBD5E1; font-weight: 700;">Home / End</kbd>
+            </div>
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <span style="color: #CBD5E1;">Xem toàn màn hình Preview:</span>
+              <kbd style="background: #222228; border: 1px solid #444; border-radius: 3px; padding: 1px 6px; font-family: monospace; color: #FBBF24; font-weight: 700;">F</kbd>
+            </div>
+          </div>
+        </div>
+
+        <!-- Nhóm 3: Lịch Sử & Thao Tác Timeline -->
+        <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.16); border-radius: 6px; padding: 10px;">
+          <div style="font-weight: 800; color: #FBBF24; margin-bottom: 8px; display: flex; align-items: center; gap: 5px;">
+            <span>🧲</span> <span>LỊCH SỬ & TIMELINE</span>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 6px;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <span style="color: #CBD5E1;">Hoàn tác (Undo):</span>
+              <kbd style="background: #222228; border: 1px solid #444; border-radius: 3px; padding: 1px 6px; font-family: monospace; color: #FBBF24; font-weight: 700;">Ctrl + Z</kbd>
+            </div>
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <span style="color: #CBD5E1;">Làm lại (Redo):</span>
+              <kbd style="background: #222228; border: 1px solid #444; border-radius: 3px; padding: 1px 6px; font-family: monospace; color: #FBBF24; font-weight: 700;">Ctrl + Y</kbd>
+            </div>
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <span style="color: #CBD5E1;">Bật / Tắt Hút nam châm (Snap):</span>
+              <kbd style="background: #222228; border: 1px solid #444; border-radius: 3px; padding: 1px 6px; font-family: monospace; color: #38BDF8; font-weight: 700;">S</kbd>
+            </div>
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <span style="color: #CBD5E1;">Phóng to / Thu nhỏ Timeline:</span>
+              <kbd style="background: #222228; border: 1px solid #444; border-radius: 3px; padding: 1px 6px; font-family: monospace; color: #CBD5E1; font-weight: 700;">Ctrl + +/-</kbd>
+            </div>
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <span style="color: #CBD5E1;">Thu phóng vừa khít màn hình:</span>
+              <kbd style="background: #222228; border: 1px solid #444; border-radius: 3px; padding: 1px 6px; font-family: monospace; color: #34D399; font-weight: 700;">Shift + Z</kbd>
+            </div>
+          </div>
+        </div>
+
+        <!-- Nhóm 4: Dự Án & Xuất Bản Tin -->
+        <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.16); border-radius: 6px; padding: 10px;">
+          <div style="font-weight: 800; color: #A78BFA; margin-bottom: 8px; display: flex; align-items: center; gap: 5px;">
+            <span>🚀</span> <span>DỰ ÁN & XUẤT BẢN TIN</span>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 6px;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <span style="color: #CBD5E1;">Kích hoạt Xuất Video (Export):</span>
+              <kbd style="background: #222228; border: 1px solid #444; border-radius: 3px; padding: 1px 6px; font-family: monospace; color: #34D399; font-weight: 700;">Ctrl + E</kbd>
+            </div>
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <span style="color: #CBD5E1;">Lưu dự án thành file JSON:</span>
+              <kbd style="background: #222228; border: 1px solid #444; border-radius: 3px; padding: 1px 6px; font-family: monospace; color: #38BDF8; font-weight: 700;">Ctrl + S</kbd>
+            </div>
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <span style="color: #CBD5E1;">Đóng các hộp thoại / Bỏ chọn:</span>
+              <kbd style="background: #222228; border: 1px solid #444; border-radius: 3px; padding: 1px 6px; font-family: monospace; color: #CBD5E1; font-weight: 700;">Esc</kbd>
+            </div>
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <span style="color: #CBD5E1;">Mở bảng tra cứu phím tắt:</span>
+              <kbd style="background: #222228; border: 1px solid #444; border-radius: 3px; padding: 1px 6px; font-family: monospace; color: #A78BFA; font-weight: 700;">?</kbd>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div style="display: flex; justify-content: flex-end; margin-top: 14px;">
+        <button type="button" class="btn btn-secondary" onclick="document.getElementById('shortcutsModal').classList.remove('show')" style="padding: 6px 18px; font-size: 11.5px; font-weight: 700;">Đóng</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================================== -->
+  <!-- 🎬 MODAL XUẤT DỰ ÁN CAPCUT PC & CONCAT (HMCAPCUTAUTO ENGINE)   -->
+  <!-- ============================================================== -->
+  <div class="modal-backdrop" id="modalCapcutExport" style="z-index: 99999 !important;">
+    <div class="modal-card" style="max-width: 520px; background: #181A20; border: 1.5px solid rgba(0, 196, 180, 0.4); border-radius: 12px; box-shadow: 0 15px 40px rgba(0,0,0,0.7); padding: 20px;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px;">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <span style="background: linear-gradient(135deg, #00C4B4, #0284C7); color: #FFF; font-weight: 900; padding: 3px 8px; border-radius: 4px; font-size: 12px;">CapCut PC</span>
+          <h3 style="font-size: 14px; font-weight: 800; color: #FFF; margin: 0;">Xuất Dự Án Tự Động Sang CapCut PC</h3>
+        </div>
+        <button type="button" class="btn btn-secondary" id="btnCloseCapcutModal" style="padding: 2px 7px; font-size: 12px; color: #94A3B8;">✕</button>
+      </div>
+
+      <div style="font-size: 11px; color: #94A3B8; margin-bottom: 12px; line-height: 1.4;">
+        Tích hợp công nghệ từ <strong>HMcapcutauto</strong> và <strong>Concat</strong>: Tự động ghi dự án hoàn chỉnh vào thư mục CapCut PC. Mở CapCut lên là đã có sẵn timeline, layer học viên, background và phụ đề!
+      </div>
+
+      <!-- Tên dự án -->
+      <div style="margin-bottom: 10px;">
+        <label style="font-size: 11px; font-weight: 700; color: #E2E8F0; display: block; margin-bottom: 4px;">📁 Tên dự án CapCut:</label>
+        <input type="text" id="inputCapcutDraftName" class="form-control" style="width: 100%; padding: 6px 10px; font-size: 12px; background: #0F172A; color: #FFF; border: 1px solid rgba(0, 196, 180, 0.4); border-radius: 6px;" value="TALK11_CapCut_Project">
+      </div>
+
+      <!-- Tùy chọn nâng cao từ HMcapcutauto -->
+      <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 10px; margin-bottom: 14px; display: flex; flex-direction: column; gap: 8px;">
+        <div style="font-size: 11px; font-weight: 800; color: #00E5D4; display: flex; align-items: center; gap: 5px;">
+          <span>✨</span> <span>Tùy Chọn Hậu Kỳ Điện Ảnh (HMcapcutauto)</span>
+        </div>
+        
+        <label style="cursor: pointer; display: flex; align-items: center; gap: 8px; font-size: 11px; color: #CBD5E1;">
+          <input type="checkbox" id="chkCapcutFilmGrain" checked style="accent-color: #00C4B4; width: 14px; height: 14px;">
+          <span>🎞️ Tạo lớp hạt phim điện ảnh (Film Grain ProRes 4444 Alpha)</span>
+        </label>
+
+        <label style="cursor: pointer; display: flex; align-items: center; gap: 8px; font-size: 11px; color: #CBD5E1;">
+          <input type="checkbox" id="chkCapcutKenBurns" checked style="accent-color: #00C4B4; width: 14px; height: 14px;">
+          <span>🔍 Bật hiệu ứng Ken Burns (Zoom chuyển động chậm cho ảnh tĩnh)</span>
+        </label>
+      </div>
+
+      <!-- Nút hành động chính (4 lựa chọn: CapCut PC Draft, Concat FFmpeg, HaizFlow 9:16, Browser WebM) -->
+      <div style="display: flex; flex-direction: column; gap: 8px;">
+        <button type="button" id="btnSubmitCapcutExport" class="btn" style="width: 100%; padding: 8px; font-size: 12px; font-weight: 800; border-radius: 6px; background: linear-gradient(135deg, #00C4B4 0%, #0284C7 100%); color: #FFF; border: none; cursor: pointer; box-shadow: 0 4px 15px rgba(0,196,180,0.4);">
+          🚀 Xuất Dự Án Sang CapCut PC Ngay (1-Click)
+        </button>
+
+        <button type="button" id="btnSubmitDirectRender" class="btn" style="width: 100%; padding: 8px; font-size: 12px; font-weight: 800; border-radius: 6px; background: linear-gradient(135deg, #F59E0B 0%, #D97706 100%); color: #FFF; border: none; cursor: pointer; box-shadow: 0 4px 15px rgba(245,158,11,0.35);">
+          ⚡ Render Video MP4 Trực Tiếp (FFmpeg / Concat Engine)
+        </button>
+
+        <button type="button" id="btnSubmitHaizflowReframe" class="btn" style="width: 100%; padding: 8px; font-size: 12px; font-weight: 800; border-radius: 6px; background: linear-gradient(135deg, #06B6D4 0%, #0891B2 100%); color: #FFF; border: none; cursor: pointer; box-shadow: 0 4px 15px rgba(6,182,212,0.35);">
+          📱 Xuất 9:16 Nền Mờ Reels / TikTok (HaizFlow Engine)
+        </button>
+
+        <button type="button" id="btnSubmitBrowserExport" class="btn" style="width: 100%; padding: 7px; font-size: 11.5px; font-weight: 700; border-radius: 6px; background: rgba(255,255,255,0.06); color: #CBD5E1; border: 1px solid rgba(255,255,255,0.15); cursor: pointer;">
+          🌐 Xuất Nhanh Trình Duyệt (WebM / Canvas Record)
+        </button>
+      </div>
+
+      <!-- Kết quả xuất CapCut -->
+      <div id="capcutExportResultBox" style="display: none; margin-top: 14px; background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(16, 185, 129, 0.35); border-radius: 8px; padding: 12px;">
+        <div style="font-size: 12px; font-weight: 800; color: #34D399; margin-bottom: 4px; display: flex; align-items: center; gap: 5px;">
+          <span>✓</span> <span>Đã tạo dự án CapCut PC thành công!</span>
+        </div>
+        <div style="font-size: 10px; color: #94A3B8; margin-bottom: 2px;">Thời lượng: <strong id="capcutDraftDurText" style="color: #FBBF24;">--</strong></div>
+        <div style="font-size: 10px; color: #94A3B8; word-break: break-all; margin-bottom: 10px;">Vị trí: <span id="capcutDraftPathText" style="color: #CBD5E1; font-family: monospace;">--</span></div>
+        <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+          <button type="button" class="btn btn-secondary" id="btnOpenDraftFolder" style="padding: 4px 10px; font-size: 11px; font-weight: 700; color: #38BDF8; border-color: rgba(56,189,248,0.4);">
+            📂 Mở Thư Mục Dự Án
+          </button>
+          <button type="button" class="btn btn-secondary" id="btnDownloadConcatProject" style="padding: 4px 10px; font-size: 11px; font-weight: 700; color: #A78BFA; border-color: rgba(167,139,250,0.4);" title="Tải file Concat Project JSON v2 để mở trong Concat hoặc AI Agent">
+            📄 Tải Concat JSON v2
+          </button>
+          <label class="btn btn-secondary" style="padding: 4px 10px; font-size: 11px; font-weight: 700; color: #34D399; border-color: rgba(52,211,153,0.4); cursor: pointer;" title="Nạp file Concat JSON vào Studio">
+            📥 Nhập Concat JSON
+            <input type="file" id="inputIngestConcatJSON" accept=".json" style="display: none;">
+          </label>
+        </div>
+      </div>
+
+      <!-- Kết quả Render MP4 trực tiếp -->
+      <div id="directRenderResultBox" style="display: none; margin-top: 14px; background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.35); border-radius: 8px; padding: 12px;">
+        <div style="font-size: 12px; font-weight: 800; color: #FBBF24; margin-bottom: 4px; display: flex; align-items: center; gap: 5px;">
+          <span>✓</span> <span>Đã Render thành phẩm MP4 qua FFmpeg!</span>
+        </div>
+        <div style="font-size: 10px; color: #94A3B8; margin-bottom: 2px;">Thông số: <strong id="directRenderDurText" style="color: #34D399;">--</strong></div>
+        <div style="font-size: 10px; color: #94A3B8; word-break: break-all;">File: <span id="directRenderPathText" style="color: #CBD5E1; font-family: monospace;">--</span></div>
+      </div>
+
+      <!-- Kết quả Xuất 9:16 Haizflow -->
+      <div id="haizflowReframeResultBox" style="display: none; margin-top: 14px; background: rgba(6, 182, 212, 0.12); border: 1px solid rgba(6, 182, 212, 0.35); border-radius: 8px; padding: 12px;">
+        <div style="font-size: 12px; font-weight: 800; color: #22D3EE; margin-bottom: 4px; display: flex; align-items: center; gap: 5px;">
+          <span>✓</span> <span>Đã chuyển đổi 9:16 qua HaizFlow thành công!</span>
+        </div>
+        <div style="font-size: 10px; color: #94A3B8; margin-bottom: 2px;">Tỉ lệ: <strong style="color: #FBBF24;">1080x1920 (9:16 Vertical)</strong></div>
+        <div style="font-size: 10px; color: #94A3B8; word-break: break-all;">File: <span id="haizflowReframePathText" style="color: #CBD5E1; font-family: monospace;">--</span></div>
+      </div>
+    </div>
+  </div>
+
   <!-- TOAST NOTIFICATION -->
   <div class="toast-msg" id="toastMsg">
     <span id="toastIcon">✓</span>
@@ -2349,10 +3293,15 @@
   <script src="js/state.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/subtitles.js"></script>
+  <script src="js/keyboard_shortcuts.js"></script>
   <script src="js/timeline.js"></script>
+  <script src="js/rvm_matte_refinement.js"></script>
   <script src="js/chroma.js"></script>
   <script src="js/canvas.js"></script>
   <script src="js/ai_facebook.js"></script>
   <script src="js/ui.js"></script>
+  <script src="js/projects.js"></script>
+  <script src="js/capcut_concat_bridge.js"></script>
+  <script src="js/vietnamese_ui.js"></script>
 </body>
 </html>

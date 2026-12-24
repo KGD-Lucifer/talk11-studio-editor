@@ -129,7 +129,27 @@
 
       const dur = (studentVideoDuration > 0) ? studentVideoDuration : rawStudentVideoDuration;
       const startOffset = studentTimeOffset || 0;
-      showToast('🎙️ Đang phân tích nhịp giọng nói và tạo phụ đề khớp từng giây...');
+      const stitchedClips = isSilenceCutEnabled && Array.isArray(studentStitchedClips)
+        ? studentStitchedClips
+        : [];
+      const mapSourceTimeToTimeline = (sourceSec) => {
+        const sourceTime = Math.max(0, Number(sourceSec) || 0);
+        if (stitchedClips.length === 0) return sourceTime;
+        const containingClip = stitchedClips.find(clip =>
+          sourceTime >= clip.origStart && sourceTime <= clip.origEnd
+        );
+        if (containingClip) {
+          return containingClip.timelineStart + Math.min(
+            containingClip.duration,
+            sourceTime - containingClip.origStart
+          );
+        }
+        const nextClip = stitchedClips.find(clip => sourceTime < clip.origStart);
+        return nextClip
+          ? nextClip.timelineStart
+          : stitchedClips[stitchedClips.length - 1].timelineEnd;
+      };
+      showToast('🎙️ Đang trích xuất âm thanh và nhận diện lời thoại...');
 
       // 1. Phân tích cụm phát âm thực tế (Speech Bursts) từ dữ liệu Audio Waveform
       let speechIntervals = [];
@@ -167,72 +187,106 @@
           .filter(s => s.length > 2);
       }
 
-      // 3. Web Speech Recognition (nếu trình duyệt hỗ trợ)
-      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-      let transcribedSentences = [];
-      if (SpeechRecognition && userScriptSentences.length === 0) {
-        try {
-          const recognition = new SpeechRecognition();
-          recognition.continuous = true;
-          recognition.interimResults = false;
-          recognition.lang = 'vi-VN';
-          recognition.onresult = (e) => {
-            for (let i = e.resultIndex; i < e.results.length; ++i) {
-              if (e.results[i].isFinal) {
-                const tr = e.results[i][0].transcript.trim();
-                if (tr.length > 2) transcribedSentences.push(tr);
-              }
-            }
+      if (userScriptSentences.length > 0) {
+        subtitlesList = userScriptSentences.map((text, idx) => {
+          const interval = speechIntervals[idx];
+          const stepDur = dur / userScriptSentences.length;
+          const startSec = interval
+            ? interval.start
+            : Math.round((startOffset + idx * stepDur) * 10) / 10;
+          const endSec = interval
+            ? interval.end
+            : Math.round((startOffset + (idx + 1) * stepDur) * 10) / 10;
+          return {
+            id: idx + 1,
+            startSec,
+            endSec: Math.min(totalDurationSec, Math.max(startSec + 0.5, endSec)),
+            text,
+            hidden: false
           };
-          recognition.start();
-          await new Promise(r => setTimeout(r, 600));
-          try { recognition.stop(); } catch(eStop) {}
-        } catch(eRec) {}
-      }
-
-      const topic = (document.getElementById('wizVideoTopic')?.value || '').trim();
-      const name = anchorName || 'BTV Nhí';
-
-      const defaultDynamicTemplates = [
-        `Xin chào quý vị và các bạn, tôi là ${name}, biên tập viên nhí của TALK11.`,
-        `Hôm nay tôi rất hào hứng được gửi tới các bạn bản tin đặc biệt: ${topic || 'Khám phá thế giới qua lăng kính tiếng Anh'}.`,
-        `Mỗi ngày rèn luyện khả năng giao tiếp là một bước tiến mới giúp chúng ta tự tin hơn.`,
-        `Tại TALK11, việc học tiếng Anh không chỉ là ghi nhớ từ vựng mà còn là trải nghiệm làm chủ sân khấu.`,
-        `Các bạn nhỏ được hóa thân thành những biên tập viên nhí thực thụ trước ống kính truyền hình.`,
-        `Hình ảnh sinh động và trường quay 3D chuyên nghiệp tiếp thêm nguồn cảm hứng vô tận.`,
-        `Chúng mình cùng nhau thảo luận về các chủ đề khoa học, văn hóa và đời sống thú vị.`,
-        `Sự tự tin nói trước công chúng là hành trang quý giá đồng hành cùng các bạn trên con đường tương lai.`,
-        `Hãy cùng chờ đón những phóng sự tiếp theo với nhiều điều bất ngờ và bổ ích nhé.`,
-        `Cảm ơn quý khán giả và thầy cô đã luôn theo dõi và đồng hành cùng TALK11 News.`,
-        `Xin chào tạm biệt và hẹn gặp lại các bạn trong những bản tin sau!`
-      ];
-
-      const sourceSentences = (userScriptSentences.length > 0) ? userScriptSentences : ((transcribedSentences.length >= 5) ? transcribedSentences : defaultDynamicTemplates);
-      const totalSentences = Math.min(11, sourceSentences.length);
-
-      subtitlesList = [];
-      for (let i = 0; i < 11; i++) {
-        let sStart, sEnd;
-        if (speechIntervals.length >= totalSentences && i < totalSentences) {
-          // Khớp 1-1 chính xác vào từng khoảng bé phát âm thực tế
-          sStart = speechIntervals[i].start;
-          sEnd = speechIntervals[i].end;
-        } else {
-          // Phân phối theo nhịp thời gian tỷ lệ
-          const stepDur = dur / totalSentences;
-          sStart = Math.round((startOffset + i * stepDur) * 10) / 10;
-          sEnd = Math.round((startOffset + (i + 1) * stepDur) * 10) / 10;
-        }
-        if (sEnd > totalDurationSec) sEnd = totalDurationSec;
-
-        const text = (i < sourceSentences.length) ? sourceSentences[i] : '';
-        subtitlesList.push({
-          id: i + 1,
-          startSec: sStart,
-          endSec: Math.max(sStart + 1.5, sEnd),
-          text: text,
-          hidden: (i >= sourceSentences.length)
         });
+      } else {
+        try {
+          const videoBlob = window.currentStudentVideoBlob;
+          let response;
+          if (videoBlob instanceof Blob) {
+            const filename = window.currentStudentVideoFileName || studentVideoFileName || 'student.mp4';
+            const languageSelect = document.getElementById('selectSubTabLanguage');
+            const dialectSelect = document.getElementById('selectSubTabAccent');
+            const cleaningSelect = document.getElementById('selectSubTabAudioCleaning');
+            const language = languageSelect?.value || 'auto';
+            const accent = dialectSelect?.value || 'auto';
+            const audioCleaning = cleaningSelect?.value || 'light';
+            const query = new URLSearchParams({ filename, model: 'base', language, accent, audio_cleaning: audioCleaning });
+            response = await fetch(`/api/ai/transcribe?${query.toString()}`, {
+              method: 'POST',
+              headers: { 'Content-Type': videoBlob.type || 'application/octet-stream' },
+              body: videoBlob
+            });
+          } else {
+            const languageSelect = document.getElementById('selectSubTabLanguage');
+            const dialectSelect = document.getElementById('selectSubTabAccent');
+            const cleaningSelect = document.getElementById('selectSubTabAudioCleaning');
+            const language = languageSelect?.value || 'auto';
+            const accent = dialectSelect?.value || 'auto';
+            const audioCleaning = cleaningSelect?.value || 'light';
+            response = await fetch(`/api/ai/transcribe?model=base&language=${encodeURIComponent(language)}&accent=${encodeURIComponent(accent)}&audio_cleaning=${encodeURIComponent(audioCleaning)}`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ input: studentVideoFileName, model: 'base' })
+            });
+          }
+
+          const data = await response.json();
+          if (!response.ok || !data.success) {
+            throw new Error(data.error || 'Không thể nhận diện âm thanh video');
+          }
+          const transcriptSegments = (data.segments || [])
+            .filter(segment => segment.text && Number.isFinite(Number(segment.start)) && Number.isFinite(Number(segment.end)))
+            .map(segment => {
+              const startSec = Math.max(0, startOffset + mapSourceTimeToTimeline(segment.start));
+              const endSec = Math.min(
+                Number(totalDurationSec) > 0 ? totalDurationSec : startOffset + dur,
+                startOffset + mapSourceTimeToTimeline(segment.end)
+              );
+              const words = (Array.isArray(segment.words) ? segment.words : []).map(word => ({
+                ...word,
+                startSec: startOffset + mapSourceTimeToTimeline(word.start),
+                endSec: startOffset + mapSourceTimeToTimeline(word.end)
+              })).filter(word => word.endSec > word.startSec);
+              return {
+                startSec,
+                endSec,
+                text: segment.text.trim(),
+                words,
+                hidden: false
+              };
+            })
+            .filter(segment => segment.endSec > segment.startSec);
+
+          if (transcriptSegments.length === 0) {
+            throw new Error('Không tìm thấy lời thoại trong video. Hãy kiểm tra âm thanh hoặc thử video khác.');
+          }
+
+          subtitlesList = transcriptSegments.map((segment, idx) => ({ ...segment, id: idx + 1 }));
+          if (subtitlesScrollTextarea) {
+            subtitlesScrollTextarea.value = subtitlesList.map(segment => segment.text).join('\n');
+            updateScrollScriptStats();
+          }
+          showSubtitles = true;
+          if (chkShowSubtitles) chkShowSubtitles.checked = true;
+          renderSubtitlesUI();
+          renderTimelineTrackBlocks();
+          syncDurationUI();
+          try { render(previewCurrentSec); } catch(e) {}
+          pushUndoState('Nhận diện lời thoại và tạo phụ đề');
+          showToast(`✓ Đã nhận diện ${subtitlesList.length} câu (${data.asr_engine || data.detected_language || 'tự động'}) và nạp phụ đề lên timeline!`);
+          return;
+        } catch (error) {
+          console.error('Subtitle transcription failed:', error);
+          showToast(`❌ Nhận diện phụ đề thất bại: ${error.message}`);
+          return;
+        }
       }
 
       showSubtitles = true;
@@ -269,13 +323,16 @@
               <input type="number" min="0" max="${totalDurationSec}" class="form-control input-sub-end" data-id="${sub.id}" value="${sub.endSec}" style="width: 38px; padding: 1px 3px; text-align: center; font-size: 10px;" title="Giây kết thúc">s
             </div>
           </div>
-          <input type="text" class="form-control input-sub-text" data-id="${sub.id}" value="${sub.text}" placeholder="Nhập câu phụ đề #${idx + 1}..." style="font-size: 11px; padding: 3px 6px; ${sub.hidden ? 'opacity: 0.55;' : ''}">
+          <input type="text" class="form-control input-sub-text" data-id="${sub.id}" placeholder="Nhập câu phụ đề #${idx + 1}..." style="font-size: 11px; padding: 3px 6px; ${sub.hidden ? 'opacity: 0.55;' : ''}">
         `;
+        card.querySelector('.input-sub-text').value = sub.text || '';
         subtitlesListContainer.appendChild(card);
 
         // 2. Timeline Sub Block
         const block = document.createElement('div');
-        const isSelected = selectedTimelineItem && selectedTimelineItem.type === 'sub' && selectedTimelineItem.id === sub.id;
+        const isSelected = typeof isTimelineItemSelected === 'function'
+          ? isTimelineItemSelected('sub', sub.id)
+          : selectedTimelineItem && selectedTimelineItem.type === 'sub' && selectedTimelineItem.id === sub.id;
         block.className = `timeline-block block-sub ${sub.hidden ? 'block-muted' : ''} ${isSelected ? 'selected-clip' : ''}`;
         block.id = `sub_block_${sub.id}`;
         block.style.left = `${sub.startSec * timelineZoomPxPerSec}px`;
@@ -285,7 +342,7 @@
 
         block.addEventListener('click', (e) => {
           e.stopPropagation();
-          selectTimelineItem('sub', sub.id);
+          selectTimelineItem('sub', sub.id, e.shiftKey);
         });
 
         // Interactive Timeline Dragging for Subtitle Block (Mouse & Touch supported)
@@ -349,6 +406,7 @@
           const s = subtitlesList.find(x => x.id === parseInt(e.target.getAttribute('data-id')));
           if (s) {
             s.text = e.target.value;
+            if (Array.isArray(s.words)) delete s.words;
             const b = document.getElementById(`sub_block_${s.id}`);
             if (b) b.textContent = `${s.hidden ? '🚫 ' : ''}#${s.id}. ${s.text}`;
             try { render(previewCurrentSec); } catch(err) {}
@@ -1219,20 +1277,25 @@
     // ----------------------------------------------------
     // Helper to calculate student character bounds on canvas
     function getStudentCharacterScreenBounds() {
-      if (!enableStudentVideo || !studentVideoElem) return null;
-      if (studentVideoElem.readyState < 1 && !studentVideoElem.videoWidth && !studentVideoElem.src) return null;
-      const origW = studentVideoElem.videoWidth || 640;
-      const origH = studentVideoElem.videoHeight || 360;
-      const aspect = origW / origH;
+      if (!enableStudentVideo) return null;
+      if (selectedAspectRatio === '9:16') {
+        return {
+          x: 50,
+          y: 1025,
+          w: 981,
+          h: 561,
+          centerX: 540,
+          centerY: 1305
+        };
+      }
+      const origW = (studentVideoElem && studentVideoElem.videoWidth) ? studentVideoElem.videoWidth : 640;
+      const origH = (studentVideoElem && studentVideoElem.videoHeight) ? studentVideoElem.videoHeight : 360;
+      const aspect = origW / Math.max(1, origH);
       const baseH = 640;
       const charH = Math.round(baseH * studentScale);
       const charW = Math.round(charH * aspect);
       let targetX = studentPosX;
       let targetY = studentPosY;
-      if (selectedAspectRatio === '9:16') {
-        targetX = Math.round(targetX * (1080 / 1920));
-        targetY = Math.round(targetY * (1920 / 1080));
-      }
       return {
         x: targetX - charW / 2,
         y: targetY - charH / 2,
@@ -1242,5 +1305,6 @@
         centerY: targetY
       };
     }
+    window.getStudentCharacterScreenBounds = getStudentCharacterScreenBounds;
 
 

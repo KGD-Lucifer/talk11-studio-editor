@@ -1,0 +1,25 @@
+TALK11 COMMUNITY — PROMPT MASTER CHO ANTIGRAVITY
+
+Mục tiêu:
+Tạo video hướng dẫn người tham gia TALK11 Community quay video đúng, dễ hiểu và chuyên nghiệp.
+
+INPUT:
+- Video nguồn: [đường dẫn / tên file]
+- Logo: [tên file]
+- Ảnh minh họa: [tên file]
+- Kịch bản: [tên file]
+
+YÊU CẦU DỰNG:
+- Phong cách trẻ trung, sạch, hiện đại, phù hợp học sinh và phụ huynh.
+- Nhịp dựng nhanh nhưng dễ theo dõi.
+- Ưu tiên minh họa trực quan hơn chữ dài.
+- Giữ nhân vật, hình ảnh và màu sắc nhất quán.
+- Không tự thêm thông tin ngoài kịch bản.
+- Không làm sai logo TALK11.
+- Không chèn watermark.
+- Text tiếng Việt rõ ràng, ngắn gọn.
+- Video đầu ra ưu tiên 9:16 nếu dùng TikTok/Reels; có thể xuất thêm 16:9 nếu dùng YouTube/Facebook.
+
+OUTPUT:
+- Render thử -> 02_OUTPUT_VIDEO
+- Bản duyệt cuối -> 06_EXPORT_FINAL

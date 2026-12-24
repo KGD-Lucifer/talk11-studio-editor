@@ -6,14 +6,17 @@ import cv2
 import numpy as np
 import onnxruntime as ort
 
+from PIL import Image, ImageOps
+
 def get_auto_downsample_ratio(h, w, user_ratio=None):
     if user_ratio is not None and user_ratio > 0:
         return float(user_ratio)
     max_dim = max(h, w)
-    if max_dim <= 720:
+    if max_dim <= 512:
         return 1.0
-    ratio = 768.0 / max_dim
-    return float(np.clip(ratio, 0.35, 0.55))
+    # Chuẩn kỹ thuật RVM & CapCut: tỷ lệ downsample giữ kích thước đặc trưng mạng nơ-ron ~256-512px
+    ratio = 512.0 / max_dim
+    return float(np.clip(ratio, 0.15, 0.40))
 
 def apply_davinci_delta_despill(fgr_3d, despill_strength=0.5):
     """
@@ -37,133 +40,145 @@ def apply_davinci_delta_despill(fgr_3d, despill_strength=0.5):
     out = np.stack([r, g_despilled, b], axis=-1)
     return np.clip(out, 0.0, 1.0)
 
-def recover_hair_details(fgr_3d, pha_clean, hair_detail_level=0.75):
-    """
-    Adobe Refine Edge & DaVinci Magic Mask Hair Detail Recovery:
-    Sử dụng bộ lọc đạo hàm bậc hai (Laplacian) và High-Pass Filter để nhận diện
-    từng sợi tóc tơ mảnh (1-2px) trong vùng chuyển tiếp mờ (semi-transparent fringe).
-    Khôi phục độ rõ nét của tóc tơ, ngăn chặn hiện tượng tóc bị bết dính hoặc bị gọt cùn nham nhở.
-    """
-    if hair_detail_level <= 0:
-        return pha_clean
-
-    h, w = pha_clean.shape[:2]
-    # Xác định vùng biên tóc và chuyển tiếp (0.05 < alpha < 0.92)
-    fringe_zone = (pha_clean > 0.05) & (pha_clean < 0.92)
-    if not np.any(fringe_zone):
-        return pha_clean
-
-    # Tạo ảnh độ sáng grayscale
-    fgr_u8 = (fgr_3d * 255.0).clip(0, 255).astype(np.uint8)
-    gray = cv2.cvtColor(fgr_u8, cv2.COLOR_RGB2GRAY).astype(np.float32)
-
-    # Laplacian để bắt chi tiết vi mô sợi tóc
-    lap = cv2.Laplacian(gray, cv2.CV_32F, ksize=3)
-    lap_mag = np.abs(lap) / 255.0
-
-    # Nhận diện vùng tóc (tóc sẫm màu hoặc nâu/vàng có tương phản cao với nền)
-    hair_likelihood = np.clip(lap_mag * 2.8, 0.0, 1.0)
-    
-    # Chỉ áp dụng khôi phục cho các pixel nằm trong dải chuyển tiếp tóc
-    hair_boost = hair_likelihood * float(hair_detail_level) * 0.45
-    pha_enhanced = np.where(fringe_zone, np.clip(pha_clean + hair_boost, 0.0, 1.0), pha_clean)
-
-    return pha_enhanced
-
 def apply_core_matte_protection(pha_clean, core_protect_level=0.85):
     """
     Photoshop Select & Mask Core Matte Protection:
-    Bảo vệ kiên cố 100% ruột thân thể, áo đồng phục học sinh (kể cả áo trắng tinh
-    hoặc áo sáng màu trùng màu tường nhà).
-    Ngăn chặn triệt để hiện tượng áo trắng bị 'cắn lẹm' hoặc thủng lỗ chỗ như CapCut.
+    Bảo vệ kiên cố 100% ruột thân thể và trang phục, ép alpha đạt tuyệt đối 1.0.
     """
     if core_protect_level <= 0:
         return pha_clean
-
-    # Xói mòn sâu vào trong cơ thể để tìm lõi rắn kiên cố (Solid Core)
-    pha_u8 = (pha_clean * 255.0).clip(0, 255).astype(np.uint8)
-    kernel_core = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
-    core_mask = cv2.erode(pha_u8, kernel_core, iterations=2) > int(190 * core_protect_level)
-
-    # Trong vùng lõi, ép alpha đạt tuyệt đối 1.0 (255)
+    core_mask = pha_clean >= max(0.5, 0.85 * core_protect_level)
     pha_protected = pha_clean.copy()
     pha_protected[core_mask] = 1.0
     return pha_protected
 
-def decontaminate_full_body_halo(fgr_3d, pha_clean, h, w):
+def prune_peripheral_clutter_and_islands(pha_clean, fgr_3d, h, w):
     """
-    Advanced Color Decontamination & Anti-Halo Engine:
-    Triệt tiêu 100% quầng tường trắng/sáng dính tóc tơ, cổ, tai, quai hàm và mép vai.
-    Phân biệt rõ ràng giữa da người, tóc tự nhiên, áo trắng và tường nhà trung tính.
+    Remove only small, weak matte islands far from the main opaque subject.
+    Preserve plausible detached hair wisps and avoid color-based edge deletion.
     """
-    fgr_255 = fgr_3d * 255.0
-    ur = fgr_255[:, :, 0]
-    ug = fgr_255[:, :, 1]
-    ub = fgr_255[:, :, 2]
+    if h < 20 or w < 20:
+        return pha_clean
+    pha_out = pha_clean.copy()
 
-    # 1. Nhận diện da người (sắc tố đỏ r - b > 14 và r > g)
-    is_skin = (ur > 75) & (ug > 35) & (ub > 20) & (ur > ug) & ((ur - ub) > 14)
-    # 2. Nhận diện tóc tự nhiên (tóc đen, nâu sẫm, hoặc tóc vàng/nâu dưới ánh sáng)
-    is_hair = (ur < 85) & (ug < 85) & (ub < 85) | (((ur + ug + ub) / 3.0 < 115) & (ur >= ub))
-    # 3. Nhận diện tường trắng / xám sáng trung tính phòng học / phòng khách
-    is_bright_wall = (ur > 185) & (ug > 180) & (ub > 175) & (np.abs(ur - ug) < 26) & (np.abs(ur - ub) < 26)
+    core_mask = pha_out > 0.65
+    fringe_mask = (pha_out > 0.08).astype(np.uint8)
+    num_labels, labels, stats, centroids = cv2.connectedComponentsWithStats(
+        fringe_mask, connectivity=8
+    )
+    if num_labels <= 1:
+        return pha_out
 
-    # Vùng đầu, cổ, tai, quai hàm (y < 75% chiều cao khung hình):
-    upper_limit_y = int(h * 0.75)
-    wall_in_upper = is_bright_wall[:upper_limit_y] & (~is_skin[:upper_limit_y]) & (~is_hair[:upper_limit_y])
-    pha_clean[:upper_limit_y][wall_in_upper] = 0.0
+    center_x = w * 0.5
+    core_labels = labels[core_mask]
+    core_counts = np.bincount(core_labels, minlength=num_labels)
+    label_ids = np.arange(1, num_labels)
+    dist_x = np.abs(centroids[1:, 0] - center_x) / max(1.0, center_x)
+    scores = core_counts[1:] / (1.0 + dist_x * 0.8)
+    if not np.any(scores > 0):
+        return pha_out
+    best_lbl = int(label_ids[np.argmax(scores)])
 
-    # Vùng vai và thân dưới: Triệt tiêu các quầng sáng ở rìa ngoài bán trong suốt
-    lower_zone = pha_clean[upper_limit_y:]
-    lower_wall = is_bright_wall[upper_limit_y:] & (~is_skin[upper_limit_y:])
-    lower_fringe = (lower_zone > 0.0) & (lower_zone < 0.75)
-    lower_zone[lower_wall & lower_fringe] = 0.0
-    pha_clean[upper_limit_y:] = lower_zone
+    main_core = ((labels == best_lbl) & core_mask).astype(np.uint8)
+    env_r = max(15, min(80, int(max(h, w) * 0.04)))
+    distance_to_core = cv2.distanceTransform(
+        1 - main_core,
+        cv2.DIST_L2,
+        cv2.DIST_MASK_5
+    )
+    reach_envelope = distance_to_core <= env_r
 
-    return pha_clean
+    # Keep connected strands that reach the subject envelope. Only remove tiny,
+    # low-confidence components well outside it; isolated fine hair can remain.
+    min_area = max(12, int(h * w * 0.00002))
+    for lbl in range(1, num_labels):
+        area = stats[lbl, cv2.CC_STAT_AREA]
+        if area > min_area:
+            continue
+        x = stats[lbl, cv2.CC_STAT_LEFT]
+        y = stats[lbl, cv2.CC_STAT_TOP]
+        component_w = stats[lbl, cv2.CC_STAT_WIDTH]
+        component_h = stats[lbl, cv2.CC_STAT_HEIGHT]
+        component_labels = labels[y:y + component_h, x:x + component_w]
+        component = component_labels == lbl
+        envelope_roi = reach_envelope[y:y + component_h, x:x + component_w]
+        if np.any(component & envelope_roi):
+            continue
 
-def refine_matte_world_class(fgr_3d, pha_raw, h, w, hair_detail=0.75, core_protect=0.85, despill=0.5, choke_px=1):
+        alpha_roi = pha_out[y:y + component_h, x:x + component_w]
+        values = alpha_roi[component]
+        if float(values.mean()) < 0.35 and float(values.max()) < 0.65:
+            alpha_roi[component] = 0.0
+
+    return pha_out
+
+
+def get_onnx_execution_providers(available_providers=None):
+    """Prefer a locally available GPU provider and retain CPU as the fallback."""
+    available = set(
+        ort.get_available_providers()
+        if available_providers is None
+        else available_providers
+    )
+    preferred = [
+        'CUDAExecutionProvider',
+        'DmlExecutionProvider',
+        'CPUExecutionProvider'
+    ]
+    providers = [provider for provider in preferred if provider in available]
+    if not providers:
+        raise RuntimeError(f"No supported ONNX Runtime execution provider is available: {sorted(available)}")
+    return providers
+
+def refine_matte_world_class(fgr_3d, pha_raw, h, w, hair_detail=0.75, core_protect=0.85, despill=0.5, choke_px=0, prune_clutter=True):
     """
-    HYBRID WORLD-CLASS MATTING PIPELINE:
-    Kết hợp tinh hoa của Adobe Photoshop + After Effects Keylight + CapCut Pro + DaVinci Resolve Studio.
+    Preserve RVM's continuous alpha transitions while allowing weak hair alpha
+    to survive the background cutoff.
     """
-    # 1. Inward Choke chuẩn xác với đường cong Hermite Smoothstep (Loại bỏ viền mờ đục)
-    pha_shifted = np.clip((pha_raw - 0.04) / 0.94, 0.0, 1.0)
-    pha_hermite = pha_shifted * pha_shifted * (3.0 - 2.0 * pha_shifted)
+    hair_detail = float(np.clip(hair_detail, 0.0, 1.0))
+    core_protect = float(np.clip(core_protect, 0.0, 1.0))
+    edge_cleanup = float(np.clip(choke_px, 0, 4))
 
-    # 2. Gọt sát mép nhân vật bằng Morphological Erosion nếu choke_px > 0
-    if choke_px > 0:
-        pha_u8 = (pha_hermite * 255.0).astype(np.uint8)
-        k_size = 3 if choke_px == 1 else 5
-        kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k_size, k_size))
-        pha_eroded = cv2.erode(pha_u8, kernel, iterations=choke_px)
-        pha_cur = pha_eroded.astype(np.float32) / 255.0
-    else:
-        pha_cur = pha_hermite
+    # Hair detail lowers the cleanup floor; edge cleanup only raises it slightly.
+    bg_thresh = 0.015 * (1.0 - 0.9 * hair_detail) + 0.001 * edge_cleanup
+    core_thresh = max(0.92, 0.985 - (1.0 - core_protect) * 0.05)
+    pha_clean = np.where(pha_raw <= bg_thresh, 0.0, pha_raw).astype(np.float32, copy=False)
 
-    # 3. Khóa ruột Core Matte Protection (Bảo vệ 100% áo trắng đồng phục & da)
-    pha_cur = apply_core_matte_protection(pha_cur, core_protect_level=core_protect)
+    # Protect only the stable interior of the subject. Hardening every high-alpha
+    # pixel also hardens semi-transparent hair edges.
+    core_candidates = (pha_raw >= core_thresh).astype(np.uint8)
+    stable_core = cv2.erode(
+        core_candidates,
+        cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3)),
+        iterations=1
+    )
+    if core_protect > 0:
+        pha_clean[stable_core > 0] = 1.0
 
-    # 4. Khôi phục chi tiết sợi tóc tơ tần số cao (DaVinci Magic Hair Recovery)
-    pha_cur = recover_hair_details(fgr_3d, pha_cur, hair_detail_level=hair_detail)
+    if prune_clutter:
+        pha_clean = prune_peripheral_clutter_and_islands(pha_clean, fgr_3d, h, w)
 
-    # 5. Triệt tiêu 100% quầng tường trắng phản quang (Color Decontamination)
-    pha_cur = decontaminate_full_body_halo(fgr_3d, pha_cur, h, w)
+    fgr_despilled = apply_davinci_delta_despill(fgr_3d, despill_strength=despill)
+    edge_weight = 4.0 * pha_clean * (1.0 - pha_clean)
+    fgr_clean = fgr_3d + (fgr_despilled - fgr_3d) * edge_weight[..., None]
 
-    # 6. DaVinci Delta Keyer Smart Despill (Khử ám xanh / ánh sáng phòng)
-    fgr_clean = apply_davinci_delta_despill(fgr_3d, despill_strength=despill)
-
-    return fgr_clean, np.clip(pha_cur, 0.0, 1.0)
+    return fgr_clean, np.clip(pha_clean, 0.0, 1.0)
 
 def process_image_or_video(input_path, output_path, model_path='03_ASSETS/models/rvm/rvm_mobilenetv3_fp32.onnx',
                            downsample_ratio=None, output_format='auto',
-                           hair_detail=0.75, core_protect=0.85, despill=0.5, choke_px=1):
+                           hair_detail=0.75, core_protect=0.85, despill=0.5, choke_px=0):
+    root_dir = os.path.dirname(os.path.abspath(__file__))
+    if not os.path.isabs(model_path):
+        model_path = os.path.join(root_dir, model_path)
     print(f"Loading World-Class RVM ONNX Model from: {model_path}...")
     opts = ort.SessionOptions()
     opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
-    opts.intra_op_num_threads = os.cpu_count() or 4
+    opts.intra_op_num_threads = min(4, os.cpu_count() or 4)
+    opts.inter_op_num_threads = 1
     
-    sess = ort.InferenceSession(model_path, opts, providers=['CPUExecutionProvider'])
+    providers = get_onnx_execution_providers()
+    sess = ort.InferenceSession(model_path, opts, providers=providers)
+    print(f"ONNX Runtime providers: {', '.join(sess.get_providers())}")
     
     ext = os.path.splitext(input_path)[1].lower()
     out_ext = os.path.splitext(output_path)[1].lower()
@@ -180,20 +195,44 @@ def process_image_or_video(input_path, output_path, model_path='03_ASSETS/models
         else:
             output_format = 'green_screen'
 
-    print(f"Executing Mode: {output_format} | HairDetail: {hair_detail} | CoreProtect: {core_protect} | Despill: {despill} | Choke: {choke_px}px")
-    ffmpeg_bin = os.path.abspath('remotion-prompt-to-video/node_modules/@remotion/compositor-win32-x64-msvc/ffmpeg.exe')
+    print(f"Executing Mode: {output_format} | HairDetail: {hair_detail} | CoreProtect: {core_protect} | Despill: {despill} | EdgeCleanup: {choke_px}")
+    ffmpeg_bin = os.path.join(
+        root_dir,
+        'remotion-prompt-to-video',
+        'node_modules',
+        '@remotion',
+        'compositor-win32-x64-msvc',
+        'ffmpeg.exe'
+    )
 
     if is_image:
-        img_bgr = cv2.imread(input_path)
-        if img_bgr is None:
-            print(f"Error: Cannot read image {input_path}")
-            return False
+        # Hỗ trợ đường dẫn Unicode trên Windows và chuẩn hóa EXIF orientation
+        try:
+            pil_img = Image.open(input_path)
+            pil_img = ImageOps.exif_transpose(pil_img)
+            orig_alpha = None
+            if pil_img.mode in ('RGBA', 'LA') or (pil_img.mode == 'P' and 'transparency' in pil_img.info):
+                rgba = pil_img.convert('RGBA')
+                orig_alpha = np.array(rgba.split()[-1], dtype=np.float32) / 255.0
+                pil_rgb = rgba.convert('RGB')
+            else:
+                pil_rgb = pil_img.convert('RGB')
+            img_rgb = np.array(pil_rgb, dtype=np.float32) / 255.0
+        except Exception as e:
+            # Fallback numpy/cv2
+            with open(input_path, 'rb') as f:
+                raw_bytes = np.frombuffer(f.read(), np.uint8)
+            img_bgr = cv2.imdecode(raw_bytes, cv2.IMREAD_COLOR)
+            if img_bgr is None:
+                print(f"Error: Cannot read image {input_path}")
+                return False
+            img_rgb = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2RGB).astype(np.float32) / 255.0
+            orig_alpha = None
             
-        h, w = img_bgr.shape[:2]
+        h, w = img_rgb.shape[:2]
         effective_ds = get_auto_downsample_ratio(h, w, downsample_ratio)
         print(f"Processing Image: {w}x{h}, auto downsample_ratio={effective_ds:.3f}")
         
-        img_rgb = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2RGB).astype(np.float32) / 255.0
         src = np.transpose(img_rgb, (2, 0, 1))[None, ...]
         
         rec = [np.zeros([1, 1, 1, 1], dtype=np.float32)] * 4
@@ -213,7 +252,7 @@ def process_image_or_video(input_path, output_path, model_path='03_ASSETS/models
         pha_2d = pha[0, 0] # (H, W)
         fgr_3d = np.transpose(fgr[0], (1, 2, 0)) # (H, W, 3) in RGB
         
-        # Áp dụng World-Class Hybrid Refinement Pipeline
+        # Áp dụng CapCut Pro & DaVinci Continuous Refinement
         fgr_clean, pha_clean = refine_matte_world_class(
             fgr_3d, pha_2d, h, w,
             hair_detail=hair_detail,
@@ -222,19 +261,33 @@ def process_image_or_video(input_path, output_path, model_path='03_ASSETS/models
             choke_px=choke_px
         )
 
+        # Bảo toàn kênh alpha có sẵn từ trước nếu có
+        if orig_alpha is not None:
+            pha_clean = np.minimum(pha_clean, orig_alpha)
+
         fgr_bgr = cv2.cvtColor((fgr_clean * 255.0).clip(0, 255).astype(np.uint8), cv2.COLOR_RGB2BGR)
         pha_u8 = (pha_clean * 255.0).clip(0, 255).astype(np.uint8)
         
+        os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
         if output_format == 'alpha_matte':
-            cv2.imwrite(output_path, pha_u8)
+            is_ok, buf = cv2.imencode('.png', pha_u8)
+            if is_ok:
+                with open(output_path, 'wb') as f:
+                    f.write(buf.tobytes())
         elif output_format == 'green_screen':
             green_bg = np.array([0, 255, 0], dtype=np.uint8)
             alpha_f = pha_clean[..., None]
             comp = (fgr_bgr * alpha_f + green_bg * (1.0 - alpha_f)).clip(0, 255).astype(np.uint8)
-            cv2.imwrite(output_path, comp)
+            is_ok, buf = cv2.imencode('.png', comp)
+            if is_ok:
+                with open(output_path, 'wb') as f:
+                    f.write(buf.tobytes())
         else:
             bgra = cv2.merge([fgr_bgr[:, :, 0], fgr_bgr[:, :, 1], fgr_bgr[:, :, 2], pha_u8])
-            cv2.imwrite(output_path, bgra)
+            is_ok, buf = cv2.imencode('.png', bgra)
+            if is_ok:
+                with open(output_path, 'wb') as f:
+                    f.write(buf.tobytes())
 
         print(f"Saved world-class cutout image to: {output_path}")
         return True
@@ -260,17 +313,27 @@ def process_image_or_video(input_path, output_path, model_path='03_ASSETS/models
 
         if output_format == 'transparent_webm' and os.path.exists(ffmpeg_bin):
             cmd = [
-                ffmpeg_bin, '-y',
+                ffmpeg_bin, '-y', '-loglevel', 'error',
                 '-f', 'image2pipe',
                 '-vcodec', 'png',
                 '-r', str(fps),
                 '-i', '-',
+                '-i', input_path,
+                '-map', '0:v:0',
+                '-map', '1:a?',
                 '-c:v', 'libvpx-vp9',
                 '-pix_fmt', 'yuva420p',
+                '-auto-alt-ref', '0',
                 '-b:v', '8M',
-                output_path
+                '-c:a', 'libopus'
             ]
-            ffmpeg_proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+            if total_frames:
+                cmd.extend(['-t', str(total_frames / fps)])
+            cmd.append(output_path)
+            ffmpeg_proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        elif output_format == 'transparent_webm':
+            cap.release()
+            raise FileNotFoundError(f'FFmpeg encoder not found: {ffmpeg_bin}')
         else:
             temp_raw_out = output_path + '.raw.avi'
             fourcc = cv2.VideoWriter_fourcc(*'MJPG')
@@ -345,19 +408,47 @@ def process_image_or_video(input_path, output_path, model_path='03_ASSETS/models
         
         if ffmpeg_proc:
             ffmpeg_proc.stdin.close()
-            ffmpeg_proc.wait()
+            ffmpeg_return_code = ffmpeg_proc.wait()
+            if ffmpeg_return_code != 0 or not os.path.exists(output_path) or os.path.getsize(output_path) == 0:
+                print(f"FFmpeg transparent WebM export failed with exit code {ffmpeg_return_code}", file=sys.stderr)
+                return False
             print(f"Transparent WebM VP9 Matting saved: {output_path}")
             return True
         else:
             writer.release()
             if os.path.exists(ffmpeg_bin):
-                os.system(f'"{ffmpeg_bin}" -y -i "{temp_raw_out}" -c:v libx264 -pix_fmt yuv420p "{output_path}"')
-                if os.path.exists(temp_raw_out):
-                    os.remove(temp_raw_out)
+                try:
+                    subprocess.run(
+                        [
+                            ffmpeg_bin, '-y', '-i', temp_raw_out,
+                            '-c:v', 'libx264', '-pix_fmt', 'yuv420p', output_path
+                        ],
+                        check=True,
+                        stdout=subprocess.DEVNULL,
+                        stderr=subprocess.PIPE,
+                        text=True
+                    )
+                except subprocess.CalledProcessError as exc:
+                    if os.path.exists(temp_raw_out):
+                        os.remove(temp_raw_out)
+                    print(f"FFmpeg video export failed: {exc.stderr.strip()}", file=sys.stderr)
+                    return False
+
+                if not os.path.exists(output_path) or os.path.getsize(output_path) == 0:
+                    if os.path.exists(temp_raw_out):
+                        os.remove(temp_raw_out)
+                    print("FFmpeg video export produced no output file.", file=sys.stderr)
+                    return False
+                os.remove(temp_raw_out)
             else:
-                if os.path.exists(output_path):
-                    os.remove(output_path)
-                os.rename(temp_raw_out, output_path)
+                if out_ext != '.avi':
+                    os.remove(temp_raw_out)
+                    print(
+                        f"FFmpeg is required to encode {out_ext or 'this output format'}.",
+                        file=sys.stderr
+                    )
+                    return False
+                os.replace(temp_raw_out, output_path)
             print(f"Video RVM Matting finished: {output_path}")
             return True
 
@@ -366,15 +457,15 @@ if __name__ == '__main__':
     parser.add_argument('--input', '-i', required=True, help='Path to input image or video')
     parser.add_argument('--output', '-o', required=True, help='Path to output file')
     parser.add_argument('--model', '-m', default='03_ASSETS/models/rvm/rvm_mobilenetv3_fp32.onnx', help='Path to RVM ONNX model')
-    parser.add_argument('--downsample', '-d', type=float, default=0.25, help='Downsample ratio (0.25 to 0.5)')
+    parser.add_argument('--downsample', '-d', type=float, default=None, help='Downsample ratio (None for auto)')
     parser.add_argument('--format', '-f', choices=['auto', 'green_screen', 'transparent_webm', 'alpha_matte', 'image_bgra'], default='auto', help='Output format')
     parser.add_argument('--hair-detail', type=float, default=0.75, help='Hair detail recovery strength (0.0 - 1.0)')
     parser.add_argument('--core-protect', type=float, default=0.85, help='Solid core white shirt protection strength (0.0 - 1.0)')
     parser.add_argument('--despill', type=float, default=0.5, help='DaVinci Delta Keyer despill factor (0.0 - 1.0)')
-    parser.add_argument('--choke', type=int, default=1, help='Inward choke pixels (0 - 4)')
+    parser.add_argument('--choke', type=int, default=0, help='Subtle low-alpha edge cleanup strength (0 - 4)')
     args = parser.parse_args()
     
-    process_image_or_video(
+    succeeded = process_image_or_video(
         input_path=args.input,
         output_path=args.output,
         model_path=args.model,
@@ -385,3 +476,5 @@ if __name__ == '__main__':
         despill=args.despill,
         choke_px=args.choke
     )
+    if not succeeded:
+        sys.exit(1)

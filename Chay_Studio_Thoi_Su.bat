@@ -3,9 +3,6 @@ chcp 65001 >nul
 cd /d "%~dp0"
 title TALK11 BROADCAST STUDIO - NLE DESKTOP ENGINE (CAPCUT PC)
 
-if "%1"=="2" goto sync_html
-if "%1"=="--sync" goto sync_html
-
 echo ============================================================================== 
 echo       TALK11 BROADCAST STUDIO - HE THONG DUNG VIDEO THOI SU 3D
 echo       Dinh huong thay the CapCut PC: Tu dong hoa - NLE Chuyen nghiep
@@ -45,18 +42,6 @@ if exist "%~dp0Tao_Khung_Thoi_Su_Talk11.html" (
     start "" "%~dp0..\Tao_Khung_Thoi_Su_Talk11.html"
 )
 goto end
-
-:sync_html
-echo.
-echo [*] Dang dong bo tat ca cac file HTML trong du an...
-if exist "%~dp0sync_all_htmls.py" (
-    python "%~dp0sync_all_htmls.py"
-) else if exist "%~dp0sync_all_htmls.js" (
-    node "%~dp0sync_all_htmls.js"
-)
-echo [v] Dong bo hoan tat!
-pause
-exit /b
 
 :end
 pause
