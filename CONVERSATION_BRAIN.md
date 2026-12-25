@@ -877,3 +877,19 @@ ode sync_all_htmls.js đồng bộ 8 file HTML và toàn bộ CSS/JS.
   - Thêm `analysis/`: `python -m analysis.export_contract -i VIDEO -o KET_QUA.json --language vi`. Thời gian tính theo video gốc, có bù độ trễ bộ lọc ồn và âm thanh bắt đầu muộn.
 - **Kiểm thử:** 18/18 test `analysis.tests.test_export_contract`, 20/20 test `tests.test_talk11_ai_engine` đạt; đã chạy thử trên 3 file mẫu thật. Chưa kiểm thử với Ollama thật và chế độ lọc ồn `strong`.
 - **Lưu ý:** Chưa có `keep`, `highlight` và nhãn người nói. Phần dựng chưa đọc định dạng này. Mô hình có thể bịa từ ở đoạn không lời, cần xem lại các từ có `needs_review`.
+
+---
+
+## 📌 PHIÊN SỬA ĐỔI 28 (2026-12-25) - XỬ LÝ ÂM THANH GIAI ĐOẠN 3–6 (PHẦN PHÂN TÍCH)
+
+- **Yêu cầu:** Làm nốt giai đoạn 3–6 của phần xử lý âm thanh, không sửa phần dựng.
+- **Nội dung (commit `7f7024d`, chỉ trong `analysis/`):**
+  - Giai đoạn 3: bộ xuất dùng được bước sửa từ bằng Ollama; khi Ollama lỗi vẫn giữ lời đã nhận diện.
+  - Giai đoạn 4: trang duyệt phụ đề `python -m analysis.review bai.json --video VIDEO.mp4` (giữ, sửa, ẩn từ, hoàn tác, lưu).
+  - Giai đoạn 5: nhận xét khích lệ về độ rõ, độ trôi chảy (1–3 sao) và tối đa 2 từ luyện thêm.
+  - Giai đoạn 6: xuất SRT theo thời gian video gốc, chỉ khi đã duyệt hết từ cần xem.
+- **Kiểm thử:** 38/38 test Python trong `analysis/tests` và `analysis/tests/test_review_page.mjs` trên Edge đạt. Chưa thử với Ollama thật và nút "Nghe lại" với video thật.
+- **Còn lại:**
+  - Cài Ollama và model để thử giai đoạn 3.
+  - Phần dựng: nhập SRT chỉ giữ 11 câu đầu và không dời giờ khi bật cắt khoảng lặng (`inputDirectSrtVtt` trong `js/ui.js`); cần sửa trước khi ghép phụ đề vào video.
+  - Các mốc sao là giá trị tạm, cần chỉnh theo video thật của bé.
