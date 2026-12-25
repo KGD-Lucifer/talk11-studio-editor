@@ -55,8 +55,11 @@ def _timed_items(items, names, duration, where):
         previous = item["start"]
 
 
-def validate(document):
-    """Báo ContractError nếu document sai hợp đồng."""
+def validate(document, reviewed=False):
+    """Báo ContractError nếu document sai hợp đồng.
+
+    reviewed=True: file đã có người duyệt, nên từ khó hoặc từ đã sửa được phép tắt needs_review.
+    """
     _fields(document, ("schema_version", "source", "words", "edit_suggestions"), "gốc")
     _check(document["schema_version"] == SCHEMA_VERSION, "schema_version không được hỗ trợ")
     source = document["source"]
@@ -86,7 +89,7 @@ def validate(document):
             _text(word["speaker"], f"{where}.speaker")
         _check(isinstance(word["needs_review"], bool), f"{where}.needs_review: phải là boolean")
         must_review = word["confidence"] < REVIEW_THRESHOLD or word["intended_text"] != word["heard_text"]
-        _check(word["needs_review"] or not must_review, f"{where}: phải bật needs_review")
+        _check(reviewed or word["needs_review"] or not must_review, f"{where}: phải bật needs_review")
         _check(isinstance(word["candidates"], list), f"{where}.candidates: phải là mảng")
         for candidate in word["candidates"]:
             _fields(candidate, ("text", "confidence"), f"{where}.candidates")

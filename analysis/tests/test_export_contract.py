@@ -1,8 +1,11 @@
 import copy
 import json
+import os
 import subprocess
 import tempfile
+import threading
 import unittest
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -161,6 +164,52 @@ class AudioTimingTests(unittest.TestCase):
             audio = engine.load_wav_pcm16_mono(str(wav))
             self.assertAlmostEqual(int(np.argmax(np.abs(audio) > 0.02)) / RATE, 1.5, delta=0.05)
             self.assertAlmostEqual(ec.probe_duration(video), 4.0, delta=0.05)
+
+
+class OllamaTests(unittest.TestCase):
+    """Chạy qua HTTP thật với một Ollama giả lập, không cần cài model."""
+
+    def analyze(self, status, reply):
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, *_):
+                pass
+
+            def do_POST(self):
+                self.rfile.read(int(self.headers["Content-Length"]))
+                body = json.dumps({"message": {"content": json.dumps(reply)}}).encode()
+                self.send_response(status)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+        server = HTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        words = [engine_word("bầu", 1, 1.4), engine_word("chời", 1.4, 1.8, 0.4)]
+        for word in words:
+            word["surface"] = " " + word["word"]
+        segments = [{"text": "Bầu chời", "original_text": "Bầu chời", "words": words}]
+        environment = {
+            "TALK11_OLLAMA_MODEL": "gia-lap",
+            "TALK11_OLLAMA_URL": f"http://127.0.0.1:{server.server_port}",
+        }
+        try:
+            with patch.dict(os.environ, environment), patch.object(
+                engine, "transcribe_audio", return_value=(segments, SimpleNamespace(language="vi"))
+            ):
+                return ec.analyze(ROOT / "tests/fixtures/audio/jfk.wav", cleaning="off", correct=True)["words"]
+        finally:
+            server.shutdown()
+            server.server_close()
+
+    def test_correction_is_exported(self):
+        word = self.analyze(200, {"corrections": [{"index": 1, "replacement": "trời"}]})[1]
+        self.assertEqual((word["heard_text"], word["intended_text"]), ("chời", "trời"))
+        self.assertTrue(word["needs_review"])
+
+    def test_failure_keeps_transcript(self):
+        words = self.analyze(500, {})
+        self.assertEqual([word["heard_text"] for word in words], ["bầu", "chời"])
+        self.assertTrue(words[1]["needs_review"])
 
 
 class CliTests(unittest.TestCase):

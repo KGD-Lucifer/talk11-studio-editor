@@ -201,7 +201,8 @@ def analyze(source, model="base", language="auto", cleaning="light", correct=Fal
         )
     detected = info.language
     if correct:
-        engine.correct_low_confidence_words(
+        # Ollama lỗi thì engine cảnh báo và giữ nguyên lời đã nhận diện.
+        engine.correct_or_keep_transcript(
             segments, detected, topic=topic, threshold=REVIEW_THRESHOLD, enabled=True,
         )
     words = build_words(segments, detected, duration, delay)
