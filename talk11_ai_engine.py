@@ -371,54 +371,91 @@ _ENGLISH_UK_TO_US = {value: key for key, value in _ENGLISH_US_TO_UK.items()}
 
 
 def polish_english_transcript(text: str, accent: str = "auto") -> str:
-    """Apply conservative regional spelling and near-phoneme corrections."""
-    try:
-        import cmudict
-        from wordfreq import zipf_frequency
-    except ImportError:
-        return text
-
-    pronunciations = cmudict.dict()
+    """Chỉ đổi chính tả Anh/Mỹ. Không thay từ gần âm vì sẽ làm hỏng từ đúng (write -> right)."""
     spelling_map = _ENGLISH_US_TO_UK if accent == "en-GB" else (
         _ENGLISH_UK_TO_US if accent == "en-US" else {}
     )
 
     def replace_token(match):
         token = match.group(0)
-        lower = token.lower()
-        if lower in spelling_map:
-            replacement = spelling_map[lower]
-            if token[:1].isupper():
-                replacement = replacement[:1].upper() + replacement[1:]
-            return replacement
-
-        if lower not in pronunciations or len(lower) < 4:
-            return token
-        source_phones = pronunciations[lower][0]
-        candidates = []
-        for candidate, phone_choices in pronunciations.items():
-            if candidate == lower or abs(len(candidate) - len(lower)) > 2:
-                continue
-            if not candidate.isalpha():
-                continue
-            phone = phone_choices[0]
-            distance = sum(a != b for a, b in zip(source_phones, phone))
-            distance += abs(len(source_phones) - len(phone))
-            if distance <= 1:
-                score = zipf_frequency(candidate, "en")
-                candidates.append((score, candidate))
-        if not candidates:
-            return token
-        candidates.sort(reverse=True)
-        candidate_score, candidate = candidates[0]
-        original_score = zipf_frequency(lower, "en")
-        if candidate_score < max(original_score + 0.6, 3.5):
-            return token
-        if token[:1].isupper():
-            candidate = candidate[:1].upper() + candidate[1:]
-        return candidate
+        replacement = spelling_map.get(token.lower(), token)
+        if replacement != token and token[:1].isupper():
+            replacement = replacement[:1].upper() + replacement[1:]
+        return replacement
 
     return re.sub(r"[A-Za-z]+(?:'[A-Za-z]+)?", replace_token, text)
+
+
+# PhoWhisper viết từ viết tắt tiếng Anh theo âm Việt. Chỉ thêm cụm không có nghĩa trong tiếng Việt.
+_SPOKEN_TERMS = [
+    (("ai", "eo", "ti", "ét"), "IELTS"),
+    (("ai", "eo", "tê", "ét"), "IELTS"),
+    (("ai", "eo"), "IELTS"),
+    (("u", "ét", "đê"), "USD"),
+    (("ét", "đê"), "USD"),
+    (("ép", "đê"), "USD"),
+]
+_NUMBER_WORDS = {
+    "một", "hai", "ba", "bốn", "năm", "sáu", "bảy", "tám", "chín", "mười", "mươi",
+    "trăm", "nghìn", "ngàn", "triệu", "tỷ",
+}
+_EDGE_PUNCTUATION = ".,;:!?\"'()“”…"
+
+
+def _find_spoken_terms(tokens: list) -> list:
+    """Trả về (đầu, cuối, từ thay) cho các cụm phiên âm trong danh sách từ."""
+    cores = [unicodedata.normalize("NFC", token).strip().strip(_EDGE_PUNCTUATION).lower() for token in tokens]
+    spans, index = [], 0
+    while index < len(cores):
+        for phrase, term in _SPOKEN_TERMS:
+            end = index + len(phrase)
+            if tuple(cores[index:end]) != phrase:
+                continue
+            # Có dấu câu ở giữa thì không phải một cụm.
+            if any(token.strip()[-1] in _EDGE_PUNCTUATION for token in tokens[index:end - 1]):
+                continue
+            # Tiền tệ chỉ hợp lệ ngay sau một con số.
+            if term == "USD" and not (index and (cores[index - 1] in _NUMBER_WORDS or cores[index - 1].isdigit())):
+                continue
+            spans.append((index, end, term))
+            index = end
+            break
+        else:
+            index += 1
+    return spans
+
+
+def _replace_spoken_term(tokens: list, term: str) -> str:
+    first, last = tokens[0], tokens[-1]
+    leading = first[:len(first) - len(first.lstrip(_EDGE_PUNCTUATION + " "))]
+    trailing = last[len(last.rstrip(_EDGE_PUNCTUATION + " ")):]
+    return f"{leading}{term}{trailing}"
+
+
+def fix_spoken_terms_text(text: str) -> str:
+    tokens = text.split()
+    for start, end, term in reversed(_find_spoken_terms(tokens)):
+        tokens[start:end] = [_replace_spoken_term(tokens[start:end], term)]
+    return " ".join(tokens)
+
+
+def fix_spoken_terms_words(words: list) -> list:
+    """Gộp các từ của một cụm phiên âm thành một từ, giữ nguyên lời máy nghe và mốc thời gian."""
+    words = list(words)
+    for start, end, term in reversed(_find_spoken_terms([word["word"] for word in words])):
+        group = words[start:end]
+        surface = _replace_spoken_term([word["surface"] for word in group], term)
+        words[start:end] = [{
+            **group[0],
+            "word": surface.strip(),
+            "original_word": " ".join(word["original_word"] for word in group),
+            "corrected_word": surface.strip(),
+            "was_corrected": True,
+            "surface": surface,
+            "end": group[-1]["end"],
+            "probability": min(word["probability"] for word in group),
+        }]
+    return words
 
 
 def clean_transcript_text(text: str, language: str = "auto", accent: str = "auto") -> str:
@@ -670,6 +707,27 @@ def correct_low_confidence_words(
     return result
 
 
+def correct_or_keep_transcript(segments: list, language: str, topic: str, threshold: float, enabled: bool) -> dict:
+    """Hiệu chỉnh nếu được; khi lỗi thì giữ phụ đề đã nhận diện và trả về cảnh báo."""
+    try:
+        return correct_low_confidence_words(
+            segments, language, topic=topic, threshold=threshold, enabled=enabled,
+        )
+    except (ContextCorrectionError, ValueError) as error:
+        print(f"[WARN] Không hiệu chỉnh được theo ngữ cảnh, giữ phụ đề gốc: {error}", file=sys.stderr)
+        return {
+            "enabled": True,
+            "threshold": threshold,
+            "status": "failed",
+            "warning": str(error),
+            "reviewed_segments": 0,
+            "corrected_words": sum(
+                bool(word.get("was_corrected")) for segment in segments for word in segment.get("words") or []
+            ),
+            "rejected_candidates": 0,
+        }
+
+
 def transcribe_audio(audio_path: str, model_size: str = "base", language: str = "auto", accent: str = "auto") -> tuple:
     """
     Nhận diện lời nói bằng faster-whisper, tự phát hiện ngôn ngữ nếu chọn auto.
@@ -727,13 +785,15 @@ def transcribe_audio(audio_path: str, model_size: str = "base", language: str = 
         segments, pho_info = model.transcribe(audio_data, **pho_options)
         info = pho_info
     
+    # Dùng ngôn ngữ đã phát hiện để không sửa tiếng Anh bằng từ điển tiếng Việt.
+    spoken_language = "en" if accent in ("en-US", "en-GB") else (
+        language if language != "auto" else getattr(info, "language", None) or "auto"
+    )
     result = []
     for seg in segments:
-        text = clean_transcript_text(
-            seg.text,
-            language=("en" if accent in ("en-US", "en-GB") else language),
-            accent=accent,
-        )
+        text = clean_transcript_text(seg.text, language=spoken_language, accent=accent)
+        if spoken_language == "vi":
+            text = fix_spoken_terms_text(text)
         if not text:
             continue
         
@@ -753,6 +813,9 @@ def transcribe_audio(audio_path: str, model_size: str = "base", language: str = 
                     "probability": round(w.probability, 2)
                 })
         
+        if spoken_language == "vi":
+            words_data = fix_spoken_terms_words(words_data)
+
         confidence_values = [word["probability"] for word in words_data]
         confidence = (
             round(sum(confidence_values) / len(confidence_values), 3)
@@ -1168,17 +1231,13 @@ def main():
                     language=requested_language,
                     accent=requested_accent
                 )
-                try:
-                    context_correction = correct_low_confidence_words(
-                        segments,
-                        language=getattr(info, "language", requested_language),
-                        topic=args.topic,
-                        threshold=args.correction_threshold,
-                        enabled=args.context_correction,
-                    )
-                except (ContextCorrectionError, ValueError) as error:
-                    print(f"[ERROR] Hiệu chỉnh theo ngữ cảnh thất bại: {error}", file=sys.stderr)
-                    sys.exit(1)
+                context_correction = correct_or_keep_transcript(
+                    segments,
+                    language=getattr(info, "language", requested_language),
+                    topic=args.topic,
+                    threshold=args.correction_threshold,
+                    enabled=args.context_correction,
+                )
                 response = {
                     "success": True,
                     "input": args.input,

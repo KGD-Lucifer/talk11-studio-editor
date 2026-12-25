@@ -224,6 +224,53 @@ class TranscriptionTests(unittest.TestCase):
                     [segment], language="en", threshold=0.65, enabled=True
                 )
 
+    def test_failed_context_correction_keeps_transcript(self):
+        segments = [{"text": "A teh test.", "words": [{"word": "teh", "original_word": "teh", "probability": 0.1}]}]
+        with patch.dict("os.environ", {"TALK11_OLLAMA_MODEL": ""}):
+            result = talk11_ai_engine.correct_or_keep_transcript(segments, "en", "", 0.65, True)
+
+        self.assertEqual(result["status"], "failed")
+        self.assertIn("TALK11_OLLAMA_MODEL", result["warning"])
+        self.assertEqual(result["corrected_words"], 0)
+        self.assertEqual(segments[0]["text"], "A teh test.")
+
+    def test_english_polisher_never_replaces_valid_words(self):
+        text = "Their teacher will write their names here every week."
+        for accent in ("auto", "en-US", "en-GB"):
+            self.assertEqual(talk11_ai_engine.polish_english_transcript(text, accent), text)
+        self.assertEqual(talk11_ai_engine.polish_english_transcript("Color", "en-GB"), "Colour")
+
+    def test_spoken_terms_are_fixed_only_in_safe_context(self):
+        fix = talk11_ai_engine.fix_spoken_terms_text
+        self.assertEqual(fix("Luyện thi ai eo, nhưng vẫn"), "Luyện thi IELTS, nhưng vẫn")
+        self.assertEqual(fix("Ưu đãi hai trăm ép đê khi đăng ký"), "Ưu đãi hai trăm USD khi đăng ký")
+        for text in ("Nước ép đê vỡ", "Hỏi ai, eo thon", "Ai ở đây"):
+            self.assertEqual(fix(text), text)
+
+    def test_spoken_term_words_are_merged_with_original_times(self):
+        def word(text, start, end, probability):
+            return {"word": text, "original_word": text, "corrected_word": text, "was_corrected": False,
+                    "surface": f" {text}", "start": start, "end": end, "probability": probability}
+
+        words = talk11_ai_engine.fix_spoken_terms_words(
+            [word("thi", 0, 0.2, 0.9), word("ai", 0.2, 0.4, 0.8), word("eo.", 0.4, 0.7, 0.5)]
+        )
+        self.assertEqual(len(words), 2)
+        self.assertEqual((words[1]["word"], words[1]["original_word"]), ("IELTS.", "ai eo."))
+        self.assertEqual((words[1]["start"], words[1]["end"], words[1]["probability"]), (0.2, 0.7, 0.5))
+        self.assertTrue(words[1]["was_corrected"])
+
+    def test_auto_detected_english_skips_vietnamese_polisher(self):
+        segment = SimpleNamespace(text=" Good week.", start=0, end=1, words=[])
+        model = SimpleNamespace(transcribe=unittest.mock.Mock(
+            return_value=([segment], SimpleNamespace(language="en", language_probability=0.9))))
+        with patch("faster_whisper.WhisperModel", return_value=model), patch.object(
+            talk11_ai_engine, "load_wav_pcm16_mono", return_value=[0.0] * 16000
+        ), patch.object(talk11_ai_engine, "polish_vietnamese_transcript") as vietnamese:
+            result, _ = talk11_ai_engine.transcribe_audio("a.wav", language="auto")
+        vietnamese.assert_not_called()
+        self.assertEqual(result[0]["text"], "Good week.")
+
     def test_ollama_request_contains_only_topic_and_transcript_context(self):
         response_body = json.dumps({
             "message": {
