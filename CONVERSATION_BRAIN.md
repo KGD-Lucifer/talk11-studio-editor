@@ -865,3 +865,15 @@ ode sync_all_htmls.js đồng bộ 8 file HTML và toàn bộ CSS/JS.
 
 - **Nội dung:** Thêm tùy chọn sửa từ confidence thấp bằng Ollama local (tắt mặc định); chỉ tải font, SFX và video đã lưu khi mở trình chỉnh sửa; bỏ qua `TALK11-External-Tools/` trong Git.
 - **Kiểm thử:** 15/15 test `tests.test_talk11_ai_engine`, `tests/test_lazy_editor_assets.mjs` đạt. Chưa kiểm thử với Ollama thật.
+
+---
+
+## 📌 PHIÊN SỬA ĐỔI 27 (2026-12-25) - HỢP ĐỒNG DỮ LIỆU PHÂN TÍCH → DỰNG & BỘ XUẤT JSON
+
+- **Yêu cầu:** Định nghĩa JSON chung giữa phần phân tích và phần dựng, phân chia thư mục, xuất kết quả đúng hợp đồng mà không sửa phần dựng.
+- **Nội dung:**
+  - Thêm `docs/CONTRACT.md` (phiên bản 1.0, đã duyệt) và file mẫu `docs/contract.sample.json`.
+  - Thêm `CLAUDE.md`, `AGENTS.md`: phân chia thư mục hai phần, không sửa thư mục của bên kia.
+  - Thêm `analysis/`: `python -m analysis.export_contract -i VIDEO -o KET_QUA.json --language vi`. Thời gian tính theo video gốc, có bù độ trễ bộ lọc ồn và âm thanh bắt đầu muộn.
+- **Kiểm thử:** 18/18 test `analysis.tests.test_export_contract`, 20/20 test `tests.test_talk11_ai_engine` đạt; đã chạy thử trên 3 file mẫu thật. Chưa kiểm thử với Ollama thật và chế độ lọc ồn `strong`.
+- **Lưu ý:** Chưa có `keep`, `highlight` và nhãn người nói. Phần dựng chưa đọc định dạng này. Mô hình có thể bịa từ ở đoạn không lời, cần xem lại các từ có `needs_review`.
