@@ -1,0 +1,40 @@
+{
+  "schema_version": "1.0",
+  "source": {
+    "file": "INPUT_01_BauTroi.mp4",
+    "duration": 8.4
+  },
+  "words": [
+    { "id": "w0001", "heard_text": "Xin", "intended_text": "Xin", "candidates": [], "confidence": 0.97, "start": 0.62, "end": 0.84, "speaker": "S1", "needs_review": false },
+    { "id": "w0002", "heard_text": "chào", "intended_text": "chào", "candidates": [], "confidence": 0.98, "start": 0.84, "end": 1.15, "speaker": "S1", "needs_review": false },
+    { "id": "w0003", "heard_text": "các", "intended_text": "các", "candidates": [], "confidence": 0.96, "start": 1.15, "end": 1.32, "speaker": "S1", "needs_review": false },
+    { "id": "w0004", "heard_text": "bạn.", "intended_text": "bạn.", "candidates": [], "confidence": 0.95, "start": 1.32, "end": 1.7, "speaker": "S1", "needs_review": false },
+    { "id": "w0005", "heard_text": "ờ", "intended_text": "", "candidates": [], "confidence": 0.71, "start": 2.35, "end": 2.8, "speaker": "S1", "needs_review": true },
+    { "id": "w0006", "heard_text": "Vì", "intended_text": "Vì", "candidates": [], "confidence": 0.93, "start": 3.1, "end": 3.32, "speaker": "S1", "needs_review": false },
+    { "id": "w0007", "heard_text": "sao", "intended_text": "sao", "candidates": [], "confidence": 0.94, "start": 3.32, "end": 3.6, "speaker": "S1", "needs_review": false },
+    { "id": "w0008", "heard_text": "bầu", "intended_text": "bầu", "candidates": [], "confidence": 0.9, "start": 3.6, "end": 3.85, "speaker": "S1", "needs_review": false },
+    {
+      "id": "w0009",
+      "heard_text": "chời",
+      "intended_text": "trời",
+      "candidates": [
+        { "text": "trời", "confidence": 0.88 },
+        { "text": "chờ", "confidence": null }
+      ],
+      "confidence": 0.48,
+      "start": 3.85,
+      "end": 4.2,
+      "speaker": "S1",
+      "needs_review": true
+    },
+    { "id": "w0010", "heard_text": "màu", "intended_text": "màu", "candidates": [], "confidence": 0.95, "start": 4.2, "end": 4.46, "speaker": "S1", "needs_review": false },
+    { "id": "w0011", "heard_text": "xanh?", "intended_text": "xanh?", "candidates": [], "confidence": 0.96, "start": 4.46, "end": 4.95, "speaker": "S1", "needs_review": false },
+    { "id": "w0012", "heard_text": "Mình", "intended_text": "Mình", "candidates": [], "confidence": 0.92, "start": 6.4, "end": 6.68, "speaker": null, "needs_review": false },
+    { "id": "w0013", "heard_text": "biết!", "intended_text": "biết!", "candidates": [], "confidence": 0.91, "start": 6.68, "end": 7.1, "speaker": null, "needs_review": false }
+  ],
+  "edit_suggestions": [
+    { "id": "e0001", "type": "cut", "start": 1.95, "end": 2.95, "reason": "Ngập ngừng \"ờ\" và khoảng lặng giữa hai câu", "confidence": 0.86 },
+    { "id": "e0002", "type": "highlight", "start": 3.1, "end": 4.95, "reason": "Câu hỏi chính của video", "confidence": 0.78 },
+    { "id": "e0003", "type": "keep", "start": 4.95, "end": 6.4, "reason": "Khoảng dừng có chủ ý sau câu hỏi", "confidence": 0.69 }
+  ]
+}
