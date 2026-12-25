@@ -526,6 +526,19 @@
                   <option value="strong">Khử ồn mạnh + tách lời</option>
                 </select>
               </div>
+              <div style="display:flex; align-items:center; gap:6px;">
+                <label style="display:flex; align-items:center; gap:4px; font-size:8.5px; color:#CBD5E1; flex:1;" title="Cần cài Ollama và có model local">
+                  <input type="checkbox" id="chkSubTabContextCorrection" style="accent-color:#38BDF8;">
+                  Sửa từ confidence thấp bằng Ollama
+                </label>
+                <select id="selectSubTabCorrectionThreshold" class="form-control" style="font-size:9px; width:80px;" title="Chỉ gửi từ có confidence thấp hơn ngưỡng này">
+                  <option value="0.45">Ngưỡng 0,45</option>
+                  <option value="0.55">Ngưỡng 0,55</option>
+                  <option value="0.65" selected>Ngưỡng 0,65</option>
+                  <option value="0.75">Ngưỡng 0,75</option>
+                  <option value="0.85">Ngưỡng 0,85</option>
+                </select>
+              </div>
               <div style="display:flex; gap:4px;">
                 <select id="selectSubTabLanguage" class="form-control" style="font-size:9px; flex:1;" title="Ngôn ngữ lời nói">
                   <option value="auto" selected>Tự động nhận diện</option>

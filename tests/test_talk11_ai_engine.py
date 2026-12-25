@@ -1,6 +1,7 @@
 import sys
 import unittest
 import tempfile
+import json
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -131,10 +132,156 @@ class TranscriptionTests(unittest.TestCase):
 
         self.assertEqual(info.language, "vi")
         self.assertEqual(segments[0]["text"], "Xin chào, các bạn!")
+        self.assertEqual(segments[0]["original_text"], "Xin chào, các bạn!")
         self.assertEqual(segments[0]["start"], 1.23)
         self.assertEqual(segments[0]["words"][0]["start"], 1.23)
+        self.assertEqual(segments[0]["words"][0]["original_word"], "xin")
+        self.assertFalse(segments[0]["words"][0]["was_corrected"])
         first_call = model.transcribe.call_args_list[0]
         self.assertNotIn("language", first_call.kwargs)
+
+    def test_context_correction_only_reviews_low_confidence_and_preserves_times(self):
+        segment = {
+            "text": "Colour sits teh.",
+            "original_text": "Color sits teh.",
+            "words": [
+                {"word": "Color", "original_word": "Color", "corrected_word": "Color", "surface": " Color", "start": 0.1, "end": 0.3, "probability": 0.99, "was_corrected": False},
+                {"word": "sits", "original_word": "sits", "corrected_word": "sits", "surface": " sits", "start": 0.31, "end": 0.5, "probability": 0.93, "was_corrected": False},
+                {"word": "teh.", "original_word": "teh.", "corrected_word": "teh.", "surface": " teh.", "start": 0.51, "end": 0.8, "probability": 0.2, "was_corrected": False},
+            ],
+        }
+
+        with patch.object(
+            talk11_ai_engine,
+            "_request_ollama_corrections",
+            return_value=[{"index": 2, "replacement": "the"}],
+        ) as request_model, patch.object(
+            talk11_ai_engine, "_dictionary_contains_word", return_value=True
+        ):
+            result = talk11_ai_engine.correct_low_confidence_words(
+                [segment],
+                language="en",
+                topic="Animals",
+                threshold=0.65,
+                enabled=True,
+            )
+
+        self.assertEqual(result["corrected_words"], 1)
+        self.assertEqual(segment["text"], "Colour sits the.")
+        self.assertEqual(segment["words"][2]["original_word"], "teh.")
+        self.assertEqual(segment["words"][2]["corrected_word"], "the.")
+        self.assertTrue(segment["words"][2]["was_corrected"])
+        self.assertEqual(segment["words"][2]["start"], 0.51)
+        self.assertEqual(segment["words"][2]["end"], 0.8)
+        reviewed = request_model.call_args.args[1]
+        self.assertEqual([word["index"] for word in reviewed], [2])
+        self.assertEqual(request_model.call_args.args[0]["original_text"], "Color sits teh.")
+        self.assertEqual(request_model.call_args.args[3], "Animals")
+
+    def test_context_correction_rejects_candidate_outside_dictionary(self):
+        segment = {
+            "text": "The frox runs.",
+            "original_text": "The frox runs.",
+            "words": [
+                {"word": "frox", "original_word": "frox", "surface": " frox", "start": 1.0, "end": 1.4, "probability": 0.2},
+            ],
+        }
+        with patch.object(
+            talk11_ai_engine,
+            "_request_ollama_corrections",
+            return_value=[{"index": 0, "replacement": "fox"}],
+        ), patch.object(talk11_ai_engine, "_dictionary_contains_word", return_value=False):
+            result = talk11_ai_engine.correct_low_confidence_words(
+                [segment], language="en", threshold=0.65, enabled=True
+            )
+
+        self.assertEqual(result["corrected_words"], 0)
+        self.assertEqual(result["rejected_candidates"], 1)
+        self.assertEqual(segment["text"], "The frox runs.")
+        self.assertEqual(segment["words"][0]["word"], "frox")
+
+    def test_context_correction_is_opt_in(self):
+        segment = {"text": "Maybe.", "words": [{"word": "Maybe", "probability": 0.1}]}
+        with patch.object(talk11_ai_engine, "_request_ollama_corrections") as request_model:
+            result = talk11_ai_engine.correct_low_confidence_words(
+                [segment], language="en", threshold=0.65, enabled=False
+            )
+
+        self.assertEqual(result["status"], "disabled")
+        request_model.assert_not_called()
+
+    def test_context_correction_requires_local_model_when_reviewing_words(self):
+        segment = {
+            "text": "A teh test.",
+            "words": [{"word": "teh", "original_word": "teh", "probability": 0.1}],
+        }
+        with patch.dict("os.environ", {"TALK11_OLLAMA_MODEL": ""}):
+            with self.assertRaisesRegex(
+                talk11_ai_engine.ContextCorrectionError,
+                "TALK11_OLLAMA_MODEL",
+            ):
+                talk11_ai_engine.correct_low_confidence_words(
+                    [segment], language="en", threshold=0.65, enabled=True
+                )
+
+    def test_ollama_request_contains_only_topic_and_transcript_context(self):
+        response_body = json.dumps({
+            "message": {
+                "content": json.dumps({"corrections": []}),
+            },
+        }).encode("utf-8")
+
+        class FakeResponse:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, exc_type, exc, traceback):
+                return False
+
+            def read(self, size):
+                return response_body
+
+        segment = {"original_text": "The student spoke.", "text": "The student spoke."}
+        low_words = [{"index": 1, "word": "student", "probability": 0.2}]
+        with patch.dict(
+            "os.environ",
+            {
+                "TALK11_OLLAMA_MODEL": "local-test-model",
+                "TALK11_OLLAMA_URL": "http://127.0.0.1:11434",
+            },
+        ), patch("talk11_ai_engine.urllib.request.urlopen", return_value=FakeResponse()) as urlopen:
+            self.assertEqual(
+                talk11_ai_engine._request_ollama_corrections(
+                    segment, low_words, "en", "School"
+                ),
+                [],
+            )
+
+        request = urlopen.call_args.args[0]
+        payload = json.loads(request.data.decode("utf-8"))
+        prompt = json.loads(payload["messages"][1]["content"])
+        self.assertEqual(request.full_url, "http://127.0.0.1:11434/api/chat")
+        self.assertEqual(payload["model"], "local-test-model")
+        self.assertEqual(prompt["video_topic"], "School")
+        self.assertEqual(prompt["recognized_sentence"], "The student spoke.")
+        self.assertEqual(prompt["low_confidence_words"], low_words)
+        self.assertNotIn("audio", prompt)
+
+    def test_ollama_request_rejects_non_local_endpoint(self):
+        with patch.dict(
+            "os.environ",
+            {
+                "TALK11_OLLAMA_MODEL": "local-test-model",
+                "TALK11_OLLAMA_URL": "https://example.com",
+            },
+        ):
+            with self.assertRaisesRegex(
+                talk11_ai_engine.ContextCorrectionError,
+                "HTTP loopback",
+            ):
+                talk11_ai_engine._request_ollama_corrections(
+                    {"text": "Hi."}, [], "en", ""
+                )
 
     def test_english_transcription_preserves_translation_pipeline_shape(self):
         with patch.object(

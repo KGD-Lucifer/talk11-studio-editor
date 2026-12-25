@@ -214,10 +214,24 @@
             const languageSelect = document.getElementById('selectSubTabLanguage');
             const dialectSelect = document.getElementById('selectSubTabAccent');
             const cleaningSelect = document.getElementById('selectSubTabAudioCleaning');
+            const correctionToggle = document.getElementById('chkSubTabContextCorrection');
+            const correctionThresholdSelect = document.getElementById('selectSubTabCorrectionThreshold');
             const language = languageSelect?.value || 'auto';
             const accent = dialectSelect?.value || 'auto';
             const audioCleaning = cleaningSelect?.value || 'light';
-            const query = new URLSearchParams({ filename, model: 'base', language, accent, audio_cleaning: audioCleaning });
+            const contextCorrection = correctionToggle?.checked ? 'true' : 'false';
+            const correctionThreshold = correctionThresholdSelect?.value || '0.65';
+            const topic = document.getElementById('inputVideoTopic')?.value?.trim() || '';
+            const query = new URLSearchParams({
+              filename,
+              model: 'base',
+              language,
+              accent,
+              audio_cleaning: audioCleaning,
+              context_correction: contextCorrection,
+              correction_threshold: correctionThreshold,
+              topic
+            });
             response = await fetch(`/api/ai/transcribe?${query.toString()}`, {
               method: 'POST',
               headers: { 'Content-Type': videoBlob.type || 'application/octet-stream' },
@@ -227,10 +241,24 @@
             const languageSelect = document.getElementById('selectSubTabLanguage');
             const dialectSelect = document.getElementById('selectSubTabAccent');
             const cleaningSelect = document.getElementById('selectSubTabAudioCleaning');
+            const correctionToggle = document.getElementById('chkSubTabContextCorrection');
+            const correctionThresholdSelect = document.getElementById('selectSubTabCorrectionThreshold');
             const language = languageSelect?.value || 'auto';
             const accent = dialectSelect?.value || 'auto';
             const audioCleaning = cleaningSelect?.value || 'light';
-            response = await fetch(`/api/ai/transcribe?model=base&language=${encodeURIComponent(language)}&accent=${encodeURIComponent(accent)}&audio_cleaning=${encodeURIComponent(audioCleaning)}`, {
+            const contextCorrection = correctionToggle?.checked ? 'true' : 'false';
+            const correctionThreshold = correctionThresholdSelect?.value || '0.65';
+            const topic = document.getElementById('inputVideoTopic')?.value?.trim() || '';
+            const query = new URLSearchParams({
+              model: 'base',
+              language,
+              accent,
+              audio_cleaning: audioCleaning,
+              context_correction: contextCorrection,
+              correction_threshold: correctionThreshold,
+              topic
+            });
+            response = await fetch(`/api/ai/transcribe?${query.toString()}`, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ input: studentVideoFileName, model: 'base' })
@@ -258,6 +286,7 @@
                 startSec,
                 endSec,
                 text: segment.text.trim(),
+                originalText: segment.original_text || segment.text.trim(),
                 words,
                 hidden: false
               };
@@ -280,7 +309,17 @@
           syncDurationUI();
           try { render(previewCurrentSec); } catch(e) {}
           pushUndoState('Nhận diện lời thoại và tạo phụ đề');
-          showToast(`✓ Đã nhận diện ${subtitlesList.length} câu (${data.asr_engine || data.detected_language || 'tự động'}) và nạp phụ đề lên timeline!`);
+          const correction = data.context_correction;
+          const correctionNotice = correction?.enabled
+            ? correction.corrected_words > 0
+              ? ` Đã sửa ${correction.corrected_words} từ confidence thấp theo ngữ cảnh.${correction.rejected_candidates ? ` Bỏ qua ${correction.rejected_candidates} gợi ý không khớp từ điển.` : ''}`
+              : correction.status === 'no_low_confidence_words'
+                ? ' Không có từ nào dưới ngưỡng cần hiệu chỉnh.'
+                : correction.rejected_candidates > 0
+                  ? ` Giữ nguyên lời nhận diện; ${correction.rejected_candidates} gợi ý không khớp từ điển.`
+                  : ' Không có gợi ý nào đủ chắc chắn để thay từ.'
+            : '';
+          showToast(`✓ Đã nhận diện ${subtitlesList.length} câu (${data.asr_engine || data.detected_language || 'tự động'}) và nạp phụ đề lên timeline!${correctionNotice}`);
           return;
         } catch (error) {
           console.error('Subtitle transcription failed:', error);

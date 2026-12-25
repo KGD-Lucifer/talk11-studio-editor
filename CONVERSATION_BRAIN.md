@@ -858,3 +858,10 @@ ode sync_all_htmls.js đồng bộ 8 file HTML và toàn bộ CSS/JS.
   - Test 4 (Never-Blank TV Dynamic Graphic): PASSED (Pixel sampled $>0$, render chuẩn xác).
   - Test 5 (Step 3 Dual Action Buttons & Pro NLE Switch): PASSED (Toggle Simple ⇋ Pro NLE hoàn hảo).
 - Đã đồng bộ toàn bộ 8 file HTML qua `node sync_all_htmls.js`.
+
+---
+
+## 📌 PHIÊN SỬA ĐỔI 26 (2026-12-24) - HIỆU CHỈNH PHỤ ĐỀ THEO NGỮ CẢNH & TẢI DỮ LIỆU EDITOR KHI CẦN
+
+- **Nội dung:** Thêm tùy chọn sửa từ confidence thấp bằng Ollama local (tắt mặc định); chỉ tải font, SFX và video đã lưu khi mở trình chỉnh sửa; bỏ qua `TALK11-External-Tools/` trong Git.
+- **Kiểm thử:** 15/15 test `tests.test_talk11_ai_engine`, `tests/test_lazy_editor_assets.mjs` đạt. Chưa kiểm thử với Ollama thật.

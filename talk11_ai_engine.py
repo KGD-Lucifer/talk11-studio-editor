@@ -18,6 +18,7 @@ import re
 import tempfile
 import urllib.request
 import urllib.parse
+import urllib.error
 import unicodedata
 from pathlib import Path
 
@@ -434,6 +435,241 @@ def clean_transcript_text(text: str, language: str = "auto", accent: str = "auto
     return text
 
 
+class ContextCorrectionError(RuntimeError):
+    pass
+
+
+def _dictionary_contains_word(word: str, language: str) -> bool:
+    normalized = unicodedata.normalize("NFC", word).casefold()
+    if language == "vi":
+        return normalized in get_vietnamese_words()
+    if language == "en":
+        try:
+            import cmudict
+        except ImportError as error:
+            raise ContextCorrectionError("Thiếu từ điển CMU cho kiểm tra từ tiếng Anh") from error
+        return normalized in cmudict.words()
+    return False
+
+
+def _word_core_and_affixes(surface: str):
+    leading_length = len(surface) - len(surface.lstrip())
+    trailing_length = len(surface) - len(surface.rstrip())
+    leading = surface[:leading_length]
+    trailing = surface[len(surface) - trailing_length:] if trailing_length else ""
+    token = surface[leading_length:len(surface) - trailing_length if trailing_length else None]
+    match = re.fullmatch(r"([^\wÀ-ỹ]*)([\wÀ-ỹ]+(?:['’-][\wÀ-ỹ]+)*)([^\wÀ-ỹ]*)", token, re.UNICODE)
+    if not match:
+        return leading, "", "", trailing
+    return leading + match.group(1), match.group(2), match.group(3), trailing
+
+
+def _apply_word_surface(surface: str, replacement: str) -> str:
+    leading, original, trailing_punctuation, trailing_space = _word_core_and_affixes(surface)
+    if not original:
+        raise ContextCorrectionError("Không thể ghép từ đã sửa vào văn bản nhận diện")
+    if original.isupper():
+        replacement = replacement.upper()
+    elif original[:1].isupper():
+        replacement = replacement[:1].upper() + replacement[1:]
+    return f"{leading}{replacement}{trailing_punctuation}{trailing_space}"
+
+
+def _request_ollama_corrections(segment: dict, low_confidence_words: list, language: str, topic: str) -> list:
+    model = os.environ.get("TALK11_OLLAMA_MODEL", "").strip()
+    if not model:
+        raise ContextCorrectionError(
+            "Chưa cấu hình model Ollama. Hãy đặt biến môi trường TALK11_OLLAMA_MODEL bằng tên model có trong `ollama list`."
+        )
+
+    base_url = os.environ.get("TALK11_OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/")
+    parsed_url = urllib.parse.urlsplit(base_url)
+    if (
+        parsed_url.scheme != "http"
+        or parsed_url.hostname not in {"127.0.0.1", "localhost", "::1"}
+        or parsed_url.username
+        or parsed_url.password
+        or parsed_url.path not in {"", "/"}
+        or parsed_url.query
+        or parsed_url.fragment
+    ):
+        raise ContextCorrectionError("Ollama phải chạy trên máy này qua HTTP loopback để giữ dữ liệu âm thanh/văn bản ở local")
+
+    schema = {
+        "type": "object",
+        "properties": {
+            "corrections": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "index": {"type": "integer"},
+                        "replacement": {"type": "string"},
+                    },
+                    "required": ["index", "replacement"],
+                    "additionalProperties": False,
+                },
+            },
+        },
+        "required": ["corrections"],
+        "additionalProperties": False,
+    }
+    request_data = {
+        "model": model,
+        "stream": False,
+        "format": schema,
+        "options": {"temperature": 0},
+        "messages": [
+            {
+                "role": "system",
+                "content": (
+                    "Bạn chỉ được đề xuất thay thế một từ có độ tin cậy thấp bằng đúng một từ. "
+                    "Dựa vào câu và chủ đề để chọn từ hợp nghĩa, nhưng không được thêm, xóa hoặc diễn đạt lại nội dung. "
+                    "Nếu không chắc, trả về corrections rỗng. Chỉ trả JSON theo schema."
+                ),
+            },
+            {
+                "role": "user",
+                "content": json.dumps({
+                    "language": language,
+                    "video_topic": topic[:500],
+                    "recognized_sentence": segment.get("original_text") or segment.get("text", ""),
+                    "low_confidence_words": low_confidence_words,
+                }, ensure_ascii=False),
+            },
+        ],
+    }
+    request = urllib.request.Request(
+        f"{base_url}/api/chat",
+        data=json.dumps(request_data, ensure_ascii=False).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=120) as response:
+            response_body = response.read(64 * 1024 + 1)
+    except urllib.error.HTTPError as error:
+        detail = error.read(2048).decode("utf-8", errors="replace").strip()
+        raise ContextCorrectionError(f"Ollama trả HTTP {error.code}: {detail or error.reason}") from error
+    except (urllib.error.URLError, TimeoutError, OSError) as error:
+        raise ContextCorrectionError(f"Không kết nối được Ollama tại {base_url}: {error}") from error
+    if len(response_body) > 64 * 1024:
+        raise ContextCorrectionError("Phản hồi Ollama vượt quá giới hạn 64 KB")
+    try:
+        response_data = json.loads(response_body.decode("utf-8"))
+        message_content = response_data["message"]["content"]
+        result = json.loads(message_content)
+    except (UnicodeDecodeError, json.JSONDecodeError, KeyError, TypeError) as error:
+        raise ContextCorrectionError("Ollama trả về JSON không đúng định dạng hiệu chỉnh") from error
+    corrections = result.get("corrections") if isinstance(result, dict) else None
+    if not isinstance(corrections, list):
+        raise ContextCorrectionError("Phản hồi Ollama thiếu danh sách corrections")
+    return corrections
+
+
+def correct_low_confidence_words(
+    segments: list,
+    language: str,
+    topic: str = "",
+    threshold: float = 0.65,
+    enabled: bool = False,
+) -> dict:
+    if not 0 <= threshold <= 1:
+        raise ValueError("Ngưỡng confidence phải nằm trong khoảng 0 đến 1")
+    result = {
+        "enabled": bool(enabled),
+        "threshold": threshold,
+        "status": "disabled" if not enabled else "no_low_confidence_words",
+        "reviewed_segments": 0,
+        "corrected_words": 0,
+        "rejected_candidates": 0,
+    }
+    if not enabled:
+        return result
+
+    detected_language = (language or "").split("-")[0].lower()
+    if detected_language not in {"vi", "en"}:
+        raise ContextCorrectionError(f"Không hỗ trợ hiệu chỉnh từ cho ngôn ngữ: {language or 'không xác định'}")
+
+    for segment in segments:
+        words = segment.get("words") or []
+        low_confidence_words = [
+            {"index": index, "word": word.get("original_word", word.get("word", "")), "probability": word.get("probability", 0)}
+            for index, word in enumerate(words)
+            if isinstance(word.get("probability"), (int, float))
+            and word["probability"] < threshold
+        ]
+        if not low_confidence_words:
+            continue
+
+        result["status"] = "completed"
+        result["reviewed_segments"] += 1
+        corrections = _request_ollama_corrections(segment, low_confidence_words, detected_language, topic)
+        seen_indices = set()
+        applied_indices = set()
+        for correction in corrections:
+            if not isinstance(correction, dict):
+                result["rejected_candidates"] += 1
+                continue
+            index = correction.get("index")
+            replacement = correction.get("replacement")
+            if (
+                isinstance(index, bool)
+                or not isinstance(index, int)
+                or index < 0
+                or index >= len(words)
+                or index in seen_indices
+                or not isinstance(replacement, str)
+            ):
+                result["rejected_candidates"] += 1
+                continue
+            seen_indices.add(index)
+            word = words[index]
+            original = word.get("original_word", word.get("word", ""))
+            leading, original_core, trailing_punctuation, trailing_space = _word_core_and_affixes(
+                word.get("surface", original)
+            )
+            candidate = unicodedata.normalize("NFC", replacement.strip())
+            if (
+                not original_core
+                or not re.fullmatch(r"[\wÀ-ỹ]+(?:['’-][\wÀ-ỹ]+)*", candidate, re.UNICODE)
+                or word.get("probability", 1) >= threshold
+                or candidate.casefold() == original_core.casefold()
+                or not _dictionary_contains_word(candidate, detected_language)
+            ):
+                result["rejected_candidates"] += 1
+                continue
+            candidate_surface = f"{leading}{candidate}{trailing_punctuation}{trailing_space}"
+            word["word"] = _apply_word_surface(word.get("surface", original), candidate).strip()
+            word["corrected_word"] = word["word"]
+            word["was_corrected"] = True
+            word["surface"] = candidate_surface
+            applied_indices.add(index)
+            result["corrected_words"] += 1
+
+        if applied_indices:
+            text = segment.get("text", "")
+            text_tokens = list(re.finditer(r"\S+", text))
+            if len(text_tokens) == len(words):
+                pieces = []
+                cursor = 0
+                for index, match in enumerate(text_tokens):
+                    pieces.append(text[cursor:match.start()])
+                    if index in applied_indices:
+                        corrected_core = _word_core_and_affixes(words[index]["word"])[1]
+                        pieces.append(_apply_word_surface(match.group(), corrected_core))
+                    else:
+                        pieces.append(match.group())
+                    cursor = match.end()
+                pieces.append(text[cursor:])
+                segment["text"] = clean_transcript_text("".join(pieces), language="und", accent="auto")
+            else:
+                surfaces = [word.get("surface", word.get("word", "")) for word in words]
+                segment["text"] = clean_transcript_text("".join(surfaces), language="und", accent="auto")
+
+    return result
+
+
 def transcribe_audio(audio_path: str, model_size: str = "base", language: str = "auto", accent: str = "auto") -> tuple:
     """
     Nhận diện lời nói bằng faster-whisper, tự phát hiện ngôn ngữ nếu chọn auto.
@@ -504,8 +740,14 @@ def transcribe_audio(audio_path: str, model_size: str = "base", language: str = 
         words_data = []
         if seg.words:
             for w in seg.words:
+                word_surface = w.word
+                word_text = word_surface.strip()
                 words_data.append({
-                    "word": w.word.strip(),
+                    "word": word_text,
+                    "original_word": word_text,
+                    "corrected_word": word_text,
+                    "was_corrected": False,
+                    "surface": word_surface,
                     "start": round(w.start, 2),
                     "end": round(w.end, 2),
                     "probability": round(w.probability, 2)
@@ -522,6 +764,7 @@ def transcribe_audio(audio_path: str, model_size: str = "base", language: str = 
             "end": round(seg.end, 2),
             "duration": round(seg.end - seg.start, 2),
             "confidence": confidence,
+            "original_text": clean_transcript_text(seg.text, language="und", accent="auto"),
             "text": text,
             "words": words_data
         })
@@ -770,6 +1013,9 @@ def main():
     parser.add_argument("--language", default="auto", choices=["auto", "vi", "en", "en-US", "en-GB"], help="Ngôn ngữ nhận diện")
     parser.add_argument("--accent", default="auto", choices=["auto", "en-US", "en-GB"], help="Giọng Anh-Mỹ hoặc Anh-Anh")
     parser.add_argument("--audio-cleaning", default="light", choices=["off", "light", "strong"], help="Chế độ làm sạch âm thanh")
+    parser.add_argument("--context-correction", action="store_true", help="Hiệu chỉnh từ confidence thấp bằng Ollama local")
+    parser.add_argument("--correction-threshold", type=float, default=0.65, help="Ngưỡng confidence để gửi từ cần xét cho LLM (0-1)")
+    parser.add_argument("--topic", default="", help="Chủ đề video dùng làm ngữ cảnh hiệu chỉnh")
     parser.add_argument("--text", help="Văn bản cần lồng tiếng (cho action dub_text)")
     parser.add_argument("--rate", default="+0%", help="Tốc độ đọc (ví dụ: +10%%, +20%%)")
     parser.add_argument("--bgm", help="File nhạc nền BGM (cho action audio_ducking)")
@@ -922,12 +1168,24 @@ def main():
                     language=requested_language,
                     accent=requested_accent
                 )
+                try:
+                    context_correction = correct_low_confidence_words(
+                        segments,
+                        language=getattr(info, "language", requested_language),
+                        topic=args.topic,
+                        threshold=args.correction_threshold,
+                        enabled=args.context_correction,
+                    )
+                except (ContextCorrectionError, ValueError) as error:
+                    print(f"[ERROR] Hiệu chỉnh theo ngữ cảnh thất bại: {error}", file=sys.stderr)
+                    sys.exit(1)
                 response = {
                     "success": True,
                     "input": args.input,
                     "detected_language": getattr(info, "language", None),
                     "language_probability": round(getattr(info, "language_probability", 0), 3),
                     "asr_engine": getattr(info, "asr_engine", "Whisper"),
+                    "context_correction": context_correction,
                     "segments": segments,
                     "total_segments": len(segments)
                 }

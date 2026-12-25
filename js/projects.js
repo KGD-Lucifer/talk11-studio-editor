@@ -500,6 +500,14 @@
       if (typeof render === 'function') {
         try { render(previewCurrentSec || 0); } catch(e) {}
       }
+      if (typeof window.initializeTalk11EditorAssets === 'function') {
+        window.initializeTalk11EditorAssets().catch((error) => {
+          console.error('Không thể khởi tạo dữ liệu media của Studio:', error);
+          if (typeof showToast === 'function') {
+            showToast('⚠️ Không thể tải một số dữ liệu media đã lưu.');
+          }
+        });
+      }
     }, 50);
   }
 

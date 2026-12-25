@@ -796,18 +796,50 @@
     }
 
     async function restoreStudentVideoFromStorage() {
-      try {
-        const db = await getVaultDB();
+      if (window.currentStudentVideoBlob) return;
+      const db = await getVaultDB();
+      return new Promise((resolve, reject) => {
         const tx = db.transaction(VAULT_STORE, 'readonly');
         const req = tx.objectStore(VAULT_STORE).get('current_student_video');
         req.onsuccess = () => {
-          const item = req.result;
-          if (item && item.blob) {
-            setupStudentVideoFromBlob(item.blob, item.name);
+          try {
+            const item = req.result;
+            if (item && item.blob) {
+              setupStudentVideoFromBlob(item.blob, item.name);
+            }
+            resolve();
+          } catch (error) {
+            reject(error);
           }
         };
-      } catch(e) {}
+        req.onerror = () => reject(req.error || new Error('Không khôi phục được video đã lưu'));
+      });
     }
+
+    let editorAssetsInitialization = null;
+    function initializeTalk11EditorAssets() {
+      if (!editorAssetsInitialization) {
+        editorAssetsInitialization = (async () => {
+          try {
+            await loadAllCustomFontsFromDB();
+            updateFontSelectorsUI();
+          } catch (error) {
+            console.warn('Init fonts error:', error);
+          }
+          try {
+            await loadAllCustomSfxFromDB();
+          } catch (error) {
+            console.warn('Init sfx error:', error);
+          }
+          await restoreStudentVideoFromStorage();
+        })().catch((error) => {
+          editorAssetsInitialization = null;
+          throw error;
+        });
+      }
+      return editorAssetsInitialization;
+    }
+    window.initializeTalk11EditorAssets = initializeTalk11EditorAssets;
 
 // (Unified detectStudentVideoSilence consolidated above)
 
@@ -3965,17 +3997,4 @@
       initCapCutProLayout();
       setAppUIMode('simple');
       setStudentBgMode('ai_auto');
-      initMediaPipeSelfie();
-      setTimeout(restoreStudentVideoFromStorage, 600);
-      try {
-        await loadAllCustomFontsFromDB();
-        updateFontSelectorsUI();
-      } catch (eF) {
-        console.warn('Init fonts error:', eF);
-      }
-      try {
-        await loadAllCustomSfxFromDB();
-      } catch (eS) {
-        console.warn('Init sfx error:', eS);
-      }
     });

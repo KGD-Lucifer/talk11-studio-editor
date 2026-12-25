@@ -285,6 +285,10 @@ const server = http.createServer((req, res) => {
     const language = parsedUrl.searchParams.get('language') || 'auto';
     const accent = parsedUrl.searchParams.get('accent') || 'auto';
     const audioCleaning = parsedUrl.searchParams.get('audio_cleaning') || 'light';
+    const contextCorrection = parsedUrl.searchParams.get('context_correction') === 'true';
+    const correctionThresholdValue = parsedUrl.searchParams.get('correction_threshold');
+    const correctionThreshold = correctionThresholdValue === null ? 0.65 : Number(correctionThresholdValue);
+    const topic = (parsedUrl.searchParams.get('topic') || '').trim();
     const validModels = new Set(['tiny', 'base', 'small']);
     const validLanguages = new Set(['auto', 'vi', 'en', 'en-US', 'en-GB']);
     const validAccents = new Set(['auto', 'en-US', 'en-GB']);
@@ -299,6 +303,16 @@ const server = http.createServer((req, res) => {
     if (!validLanguages.has(language) || !validAccents.has(accent) || !validAudioCleaning.has(audioCleaning)) {
       res.writeHead(400, { 'Content-Type': 'application/json; charset=UTF-8' });
       res.end(JSON.stringify({ success: false, error: 'Ngôn ngữ hoặc giọng Anh không hợp lệ' }));
+      return;
+    }
+    if (!Number.isFinite(correctionThreshold) || correctionThreshold < 0 || correctionThreshold > 1) {
+      res.writeHead(400, { 'Content-Type': 'application/json; charset=UTF-8' });
+      res.end(JSON.stringify({ success: false, error: 'Ngưỡng confidence phải nằm trong khoảng 0 đến 1' }));
+      return;
+    }
+    if (topic.length > 500) {
+      res.writeHead(400, { 'Content-Type': 'application/json; charset=UTF-8' });
+      res.end(JSON.stringify({ success: false, error: 'Chủ đề video không được vượt quá 500 ký tự' }));
       return;
     }
 
@@ -316,8 +330,11 @@ const server = http.createServer((req, res) => {
         '--model', modelSize,
         '--language', language,
         '--accent', accent,
-        '--audio-cleaning', audioCleaning
+        '--audio-cleaning', audioCleaning,
+        '--correction-threshold', String(correctionThreshold),
+        '--topic', topic
       ];
+      if (contextCorrection) pyArgs.push('--context-correction');
       const pyProc = spawn('python', pyArgs, { cwd: ROOT });
       let stdoutData = '';
       let stderrData = '';
